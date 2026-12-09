@@ -193,23 +193,54 @@ export default function HojePage() {
           </div>
         </div>
 
-        {/* Mini accuracy spark — last 7 days */}
+        {/* Accuracy chart — last 7 days */}
         {recentAccuracy.some((v) => v !== null) && (
-          <div className="mt-3 flex items-end gap-[3px] h-[28px]">
-            {recentAccuracy.map((val, i) => (
-              <div
-                key={i}
-                className="flex-1 rounded-sm transition-all"
-                style={{
-                  height: val !== null ? `${Math.max(12, (val / 100) * 28)}px` : "4px",
-                  background: val !== null
-                    ? val >= 80 ? "var(--trace)" : val >= 60 ? "var(--hold)" : "var(--down)"
-                    : "var(--line)",
-                  opacity: val !== null ? 1 : 0.4,
-                }}
-                title={val !== null ? `${val}%` : "sem registro"}
-              />
-            ))}
+          <div className="mt-4">
+            <div className="flex items-baseline justify-between mb-1.5">
+              <span className="text-[11px] font-semibold text-muted">Acerto nos últimos 7 dias</span>
+            </div>
+            {/* Scale + bars */}
+            <div className="relative">
+              {/* Scale lines */}
+              <div className="absolute left-6 right-0 top-0 h-full flex flex-col justify-between pointer-events-none">
+                <div className="border-t border-line/40" />
+                <div className="border-t border-line/40" />
+                <div className="border-t border-line/40" />
+              </div>
+              {/* Scale labels */}
+              <div className="absolute left-0 top-0 h-full flex flex-col justify-between">
+                <span className="mono text-[9px] text-muted leading-none">100</span>
+                <span className="mono text-[9px] text-muted leading-none">50</span>
+                <span className="mono text-[9px] text-muted leading-none">0</span>
+              </div>
+              {/* Bars */}
+              <div className="ml-6 flex items-end gap-1 h-[48px]">
+                {recentAccuracy.map((val, i) => (
+                  <div key={i} className="flex-1 flex flex-col items-center gap-0.5">
+                    <div
+                      className="w-full rounded-t-sm transition-all"
+                      style={{
+                        height: val !== null ? `${Math.max(4, (val / 100) * 48)}px` : "2px",
+                        background: val !== null
+                          ? val >= 80 ? "var(--trace)" : val >= 60 ? "var(--hold)" : "var(--down)"
+                          : "var(--line)",
+                        opacity: val !== null ? 1 : 0.3,
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+            {/* Day labels */}
+            <div className="ml-6 flex gap-1 mt-1">
+              {week.slice(0, 7).map((iso, i) => (
+                <span key={i} className="flex-1 text-center mono text-[9px] text-muted">
+                  {i < recentAccuracy.length && recentAccuracy[i] !== null
+                    ? `${recentAccuracy[i]}%`
+                    : weekdayShort(shiftISO(today!, -(6 - i)))}
+                </span>
+              ))}
+            </div>
           </div>
         )}
       </section>
@@ -362,27 +393,50 @@ function Stat({ value, label, accent }: { value: string; label: string; accent?:
 }
 
 function Flame({ streak }: { streak: number }) {
-  // Flame grows slightly with longer streaks
-  const size = streak >= 14 ? 20 : streak >= 7 ? 18 : 16
+  const size = streak >= 14 ? 24 : streak >= 7 ? 22 : 20
   return (
-    <svg
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      className="animate-flame"
-      aria-label={`${streak} dias seguidos`}
-    >
-      <path
-        d="M12 2c0 4-4 6-4 10a4 4 0 0 0 8 0c0-2-1.5-3-2-4-.5 1-2 2-2 2s1-3 0-8z"
-        fill="var(--trace)"
-        opacity="0.85"
-      />
-      <path
-        d="M12 12c0 1.5-1 2.5-1 4a1.5 1.5 0 0 0 3 0c0-1-.5-1.5-1-2-.2.5-.6 1-1 1z"
-        fill="var(--hold)"
-        opacity="0.9"
-      />
-    </svg>
+    <div className="relative" style={{ width: size, height: size }}>
+      {/* Outer flame — red/orange */}
+      <svg viewBox="0 0 32 32" width={size} height={size} className="absolute inset-0 animate-flame-outer">
+        <defs>
+          <linearGradient id="fo" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stopColor="#FF4500" />
+            <stop offset="50%" stopColor="#FF6B00" />
+            <stop offset="100%" stopColor="#FFA500" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M16 2c-1 5-5 7-5 13a5 5 0 0 0 10 0c0-3-2-4.5-3-6-1 2-2 3-2 3s1-4 0-10z"
+          fill="url(#fo)"
+        />
+      </svg>
+      {/* Middle flame — bright orange */}
+      <svg viewBox="0 0 32 32" width={size} height={size} className="absolute inset-0 animate-flame-mid">
+        <defs>
+          <linearGradient id="fm" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stopColor="#FF6B00" />
+            <stop offset="100%" stopColor="#FFD700" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M16 8c-0.5 3-3 5-3 9a3 3 0 0 0 6 0c0-2-1-2.5-1.5-3.5-.5 1-1.5 2-1.5 2s0.5-3 0-7.5z"
+          fill="url(#fm)"
+        />
+      </svg>
+      {/* Inner flame — yellow/white core */}
+      <svg viewBox="0 0 32 32" width={size} height={size} className="absolute inset-0 animate-flame-inner">
+        <defs>
+          <linearGradient id="fi" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stopColor="#FFD700" />
+            <stop offset="100%" stopColor="#FFFACD" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M16 14c0 2-1.5 3-1.5 5a1.5 1.5 0 0 0 3 0c0-1-.5-1.5-1-2.5-.2.5-.5 1-.5 1s.3-1.5 0-3.5z"
+          fill="url(#fi)"
+        />
+      </svg>
+    </div>
   )
 }
 
