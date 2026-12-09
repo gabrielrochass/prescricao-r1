@@ -182,7 +182,15 @@ export default function HojePage() {
           <Stat value={String(registros)} label="registros" />
           <Stat value={`${average}%`} label="acerto médio" />
           <Stat value={`${onTrack}%`} label="em dia" accent={onTrack === 100} />
-          <Stat value={streak > 0 ? `${streak}d` : "—"} label="sequência" accent={streak >= 7} />
+          <div className="flex flex-col gap-0.5">
+            <span className="flex items-center gap-1">
+              <span className={`mono text-[19px] font-semibold tracking-[-0.03em] ${streak > 0 ? "text-trace" : ""}`}>
+                {streak}
+              </span>
+              {streak > 0 && <Flame streak={streak} />}
+            </span>
+            <span className="text-[11px] text-muted">sequência</span>
+          </div>
         </div>
 
         {/* Mini accuracy spark — last 7 days */}
@@ -350,6 +358,31 @@ function Stat({ value, label, accent }: { value: string; label: string; accent?:
       </span>
       <span className="text-[11px] text-muted">{label}</span>
     </div>
+  )
+}
+
+function Flame({ streak }: { streak: number }) {
+  // Flame grows slightly with longer streaks
+  const size = streak >= 14 ? 20 : streak >= 7 ? 18 : 16
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      className="animate-flame"
+      aria-label={`${streak} dias seguidos`}
+    >
+      <path
+        d="M12 2c0 4-4 6-4 10a4 4 0 0 0 8 0c0-2-1.5-3-2-4-.5 1-2 2-2 2s1-3 0-8z"
+        fill="var(--trace)"
+        opacity="0.85"
+      />
+      <path
+        d="M12 12c0 1.5-1 2.5-1 4a1.5 1.5 0 0 0 3 0c0-1-.5-1.5-1-2-.2.5-.6 1-1 1z"
+        fill="var(--hold)"
+        opacity="0.9"
+      />
+    </svg>
   )
 }
 

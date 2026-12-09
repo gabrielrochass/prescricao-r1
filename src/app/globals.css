@@ -157,6 +157,17 @@ a:active {
 .animate-sheet-up { animation: sheet-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 .animate-seal { animation: seal 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 
+@keyframes flame-flicker {
+  0%, 100% { transform: scaleY(1) scaleX(1); }
+  25% { transform: scaleY(1.08) scaleX(0.96); }
+  50% { transform: scaleY(0.95) scaleX(1.04); }
+  75% { transform: scaleY(1.05) scaleX(0.98); }
+}
+.animate-flame {
+  animation: flame-flicker 1.8s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;
