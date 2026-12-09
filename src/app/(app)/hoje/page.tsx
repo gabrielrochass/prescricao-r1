@@ -213,14 +213,17 @@ export default function HojePage() {
                 <span className="mono text-[9px] text-muted leading-none">50</span>
                 <span className="mono text-[9px] text-muted leading-none">0</span>
               </div>
-              {/* Bars */}
+              {/* Bars with % label above */}
               <div className="ml-6 flex items-end gap-1 h-[48px]">
                 {recentAccuracy.map((val, i) => (
-                  <div key={i} className="flex-1 flex flex-col items-center gap-0.5">
+                  <div key={i} className="flex-1 flex flex-col items-center">
+                    {val !== null && (
+                      <span className="mono text-[8px] font-semibold text-muted mb-0.5">{val}</span>
+                    )}
                     <div
                       className="w-full rounded-t-sm transition-all"
                       style={{
-                        height: val !== null ? `${Math.max(4, (val / 100) * 48)}px` : "2px",
+                        height: val !== null ? `${Math.max(4, (val / 100) * 38)}px` : "2px",
                         background: val !== null
                           ? val >= 80 ? "var(--trace)" : val >= 60 ? "var(--hold)" : "var(--down)"
                           : "var(--line)",
@@ -231,13 +234,11 @@ export default function HojePage() {
                 ))}
               </div>
             </div>
-            {/* Day labels */}
+            {/* Weekday labels — always visible */}
             <div className="ml-6 flex gap-1 mt-1">
-              {week.slice(0, 7).map((iso, i) => (
-                <span key={i} className="flex-1 text-center mono text-[9px] text-muted">
-                  {i < recentAccuracy.length && recentAccuracy[i] !== null
-                    ? `${recentAccuracy[i]}%`
-                    : weekdayShort(shiftISO(today!, -(6 - i)))}
+              {recentAccuracy.map((_, i) => (
+                <span key={i} className="flex-1 text-center text-[9px] text-muted">
+                  {weekdayShort(shiftISO(today!, -(6 - i)))}
                 </span>
               ))}
             </div>
