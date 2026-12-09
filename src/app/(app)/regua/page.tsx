@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { Check } from "lucide-react"
 import { BandTag } from "@/components/mr1/band-tag"
 import { getRule, setRuleLevel } from "@/lib/db/rule"
 import { recalcAll } from "@/lib/db/subjects"
@@ -11,14 +12,12 @@ import {
   bandRange,
   bands,
   keepThreshold,
-  spaceThreshold,
   DEFAULT_RULE,
   type Rule,
   type RuleLevel,
 } from "@/lib/engine/review-rule"
 import { LoadError, errorMessage } from "@/components/mr1/load-error"
-
-const LEVEL_KEYS: RuleLevel[] = ["tranquilo", "padrao", "exigente"]
+import { plural } from "@/lib/dates"
 
 export default function ReguaPage() {
   const [rule, setRule] = useState<Rule>(DEFAULT_RULE)
@@ -50,82 +49,106 @@ export default function ReguaPage() {
     <div className="flex flex-col gap-5">
       <header>
         <h1 className="text-[27px] font-semibold tracking-[-0.03em]">Régua de revisão</h1>
-        <p className="mt-0.5 text-[15px]">O acerto decide quando a revisão volta.</p>
+        <p className="mt-1 text-[13px] leading-[1.55] text-muted">
+          Você faz um bloco de {rule.questions} questões e o seu acerto decide quando o assunto
+          volta. Repetir a mesma faixa na revisão seguinte espaça mais um pouco, porque a retenção
+          ficou provada por mais tempo.
+        </p>
       </header>
 
-      {/* Level selector */}
-      <section className="panel p-4">
-        <p className="text-[13px] font-semibold mb-3">Nível da régua</p>
-        <div className="flex gap-2">
-          {LEVEL_KEYS.map((lvl) => {
-            const info = LEVELS[lvl]
-            const active = rule.level === lvl
+      {/* Band table — same layout as RuleSheet */}
+      <section>
+        <div className="mb-2.5 flex items-baseline justify-between">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+            Acerto e intervalo
+          </p>
+          <span className="text-xs text-muted">em {rule.questions} questões</span>
+        </div>
+
+        <div className="panel overflow-hidden">
+          {table.map(([, days], i) => (
+            <div
+              key={i}
+              className={`flex items-start gap-3.5 px-4 py-3 ${i ? "hairline" : ""}`}
+            >
+              <span className="flex min-w-0 flex-1 flex-col items-start gap-[5px]">
+                <BandTag index={i} className="min-w-[9em]">
+                  {bandRange(rule.level, i)}
+                </BandTag>
+                <span className="max-w-full truncate text-xs text-muted">
+                  {bandHits(rule.level, i, rule.questions)} acertos
+                </span>
+              </span>
+              <span className="mono mt-px shrink-0 whitespace-nowrap text-right text-sm font-semibold">
+                {plural(days, "dia", "dias")}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Streak mechanic — same as RuleSheet */}
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+          Acerto repetido
+        </p>
+        <p className="mt-1 mb-2.5 text-xs text-muted">Sobe um degrau na tabela a cada revisão mantida.</p>
+        <div className="panel p-4">
+          <p className="text-[13px] leading-[1.6]">
+            Reter um assunto por {table[1][1]} dias prova mais do que retê-lo por {table[table.length - 1][1]}.
+            Então {table[1][0]}% hoje marca {table[1][1]} dias; {table[1][0]}% de novo na volta marca{" "}
+            {table[0][1]} dias.
+          </p>
+          <p className="mt-2.5 text-xs leading-[1.6] text-muted">
+            O avanço para em {STREAK_MAX} degraus e só conta a partir de {keepThreshold(rule.level)}% de
+            acerto. Cair de faixa zera a contagem, e o assunto volta ao intervalo da faixa nova.
+          </p>
+        </div>
+      </section>
+
+      {/* Level selector — same as RuleSheet */}
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+          Nível de exigência
+        </p>
+        <p className="mt-1 mb-2.5 text-xs text-muted">Move a tabela inteira de uma vez.</p>
+        <div className="panel overflow-hidden">
+          {(Object.keys(LEVELS) as RuleLevel[]).map((key, i) => {
+            const on = rule.level === key
             return (
               <button
-                key={lvl}
-                onClick={() => changeLevel(lvl)}
+                key={key}
+                type="button"
+                onClick={() => changeLevel(key)}
                 disabled={saving}
-                className={`flex-1 rounded-xl py-2.5 text-[13px] font-medium transition-all active:scale-95 ${
-                  active ? "bg-trace text-white" : "border border-line text-muted"
-                }`}
+                className={`flex w-full items-center gap-3 px-4 py-3.5 text-left ${i ? "hairline" : ""}`}
               >
-                {info.nome}
+                <span
+                  className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${
+                    on ? "border-trace bg-trace text-white" : "border-line"
+                  }`}
+                >
+                  {on && <Check className="h-3 w-3" />}
+                </span>
+                <span className="flex-1">
+                  <span className="block text-sm font-semibold">
+                    {LEVELS[key].nome}
+                    {key === "padrao" && (
+                      <span className="ml-1.5 text-[11px] font-normal text-muted">recomendado</span>
+                    )}
+                  </span>
+                  <span className="text-xs text-muted">{LEVELS[key].desc}</span>
+                </span>
               </button>
             )
           })}
         </div>
-        <p className="mt-2 text-[11px] text-muted">{LEVELS[rule.level].desc}</p>
       </section>
 
-      {/* Band table */}
-      <section className="panel overflow-hidden">
-        <div className="px-4 py-3 border-b border-line">
-          <p className="text-[13px] font-semibold">Faixas de acerto</p>
-          <p className="text-[11px] text-muted mt-0.5">
-            Acima de {spaceThreshold(rule.level)}% espaça, entre {keepThreshold(rule.level)}% e {spaceThreshold(rule.level) - 1}% mantém, abaixo aproxima.
-          </p>
-        </div>
-        {table.map(([label, days], i) => {
-          const range = bandRange(rule.level, i)
-          const hits = bandHits(rule.level, i, rule.questions)
-          return (
-            <div key={i} className={`flex items-center justify-between px-4 py-3 ${i > 0 ? "border-t border-line" : ""}`}>
-              <div className="flex items-center gap-2.5">
-                <BandTag index={i}>{label}</BandTag>
-                <div>
-                  <span className="text-[12px] text-muted">{range}</span>
-                  <span className="block text-[10px] text-muted">{hits}</span>
-                </div>
-              </div>
-              <span className="mono text-[13px] font-semibold">
-                {days === 1 ? "amanhã" : `${days}d`}
-              </span>
-            </div>
-          )
-        })}
-      </section>
-
-      {/* Streak mechanic */}
-      <section className="panel p-4">
-        <p className="text-[13px] font-semibold">Avanço por constância</p>
-        <p className="text-[11px] text-muted mt-1 leading-[1.6]">
-          Cada vez que o acerto fica na mesma faixa ou sobe, conta como uma rodada seguida.
-          O intervalo sobe um nível na tabela depois de acertos consecutivos.
-          O máximo são {STREAK_MAX} subidas.
-        </p>
-      </section>
-
-      {/* How it works */}
-      <section className="panel p-4">
-        <p className="text-[13px] font-semibold">Como funciona</p>
-        <div className="mt-2 space-y-2 text-[12px] text-muted leading-[1.6]">
-          <p>1. Você estuda um assunto e registra feitas e acertos.</p>
-          <p>2. O percentual de acerto cai em uma faixa da tabela.</p>
-          <p>3. A faixa define quantos dias até a próxima revisão.</p>
-          <p>4. Na revisão, o acerto decide de novo. Se melhorar, espaça; se piorar, aproxima.</p>
-          <p>5. Você pode ajustar a data manualmente se precisar.</p>
-        </div>
-      </section>
+      <p className="text-xs leading-[1.6] text-muted pb-4">
+        Os extremos seguem o mercado: quem vai mal volta em 1 a 3 dias, como manda a revisão de 24
+        horas, e quem domina só volta em 45 dias, que é o teto das mentorias e planilhas.
+      </p>
     </div>
   )
 }
