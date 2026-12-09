@@ -33,6 +33,7 @@ import {
   type RuleResult,
 } from "@/lib/engine/review-rule"
 import type { GradeLesson, Subject } from "@/lib/types"
+import { LoadError, errorMessage } from "@/components/mr1/load-error"
 import { dayMonth, plural, shiftISO, todayISO, weekdayShort } from "@/lib/dates"
 
 const PRESETS = [10, 15, 20, 30, 40]
@@ -54,6 +55,7 @@ function Registrar() {
   const [lessons, setLessons] = useState<GradeLesson[]>([])
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const [picking, setPicking] = useState(true)
   const [search, setSearch] = useState("")
@@ -88,8 +90,10 @@ function Registrar() {
         }
         setLoading(false)
       })
-      .catch(() => {
-        if (active) setLoading(false)
+      .catch((e: unknown) => {
+        if (!active) return
+        setError(errorMessage(e))
+        setLoading(false)
       })
     return () => {
       active = false
@@ -140,6 +144,7 @@ function Registrar() {
     setSaved(result)
   }
 
+  if (error) return <LoadError message={error} />
   if (loading) return <p className="pt-8 text-center text-[13px] text-muted">Carregando…</p>
 
   if (saved) {

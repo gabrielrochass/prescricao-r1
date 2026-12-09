@@ -10,6 +10,7 @@ import { getRule } from "@/lib/db/rule"
 import { getSubjects, lastLogOf, statusOf } from "@/lib/db/subjects"
 import { bandIndex, DEFAULT_RULE, type Rule } from "@/lib/engine/review-rule"
 import type { Source, Subject, SubjectStatus } from "@/lib/types"
+import { LoadError, errorMessage } from "@/components/mr1/load-error"
 import { dayMonth } from "@/lib/dates"
 import { useToday } from "@/lib/use-today"
 
@@ -32,6 +33,7 @@ export default function AssuntosPage() {
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [rule, setRule] = useState<Rule>(DEFAULT_RULE)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const clientToday = useToday()
 
   const [status, setStatus] = useState<StatusFilter>("todos")
@@ -48,8 +50,10 @@ export default function AssuntosPage() {
         setRule(currentRule)
         setLoading(false)
       })
-      .catch(() => {
-        if (active) setLoading(false)
+      .catch((e: unknown) => {
+        if (!active) return
+        setError(errorMessage(e))
+        setLoading(false)
       })
     return () => {
       active = false
@@ -81,6 +85,7 @@ export default function AssuntosPage() {
 
   const filtered = status !== "todos" || step !== null || source !== null
 
+  if (error) return <LoadError message={error} />
   if (loading || !clientToday)
     return <p className="pt-8 text-center text-[13px] text-muted">Carregando…</p>
 

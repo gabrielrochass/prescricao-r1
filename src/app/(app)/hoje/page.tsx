@@ -11,6 +11,7 @@ import { getGradeLessonCount } from "@/lib/db/grade-lessons"
 import { FALLBACK_NAME, getDisplayName, getRule, setRuleLevel } from "@/lib/db/rule"
 import { bandIndex, DEFAULT_RULE, type Rule, type RuleLevel } from "@/lib/engine/review-rule"
 import type { Subject } from "@/lib/types"
+import { LoadError, errorMessage } from "@/components/mr1/load-error"
 import { useToday } from "@/lib/use-today"
 import {
   dayMonth,
@@ -41,6 +42,7 @@ export default function HojePage() {
   const [day, setDay] = useState<string | null>(null)
   const [sheet, setSheet] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const clientToday = useToday()
 
   const fetchAll = useCallback(
@@ -59,8 +61,10 @@ export default function HojePage() {
         setGradeTotal(total)
         setLoading(false)
       })
-      .catch(() => {
-        if (active) setLoading(false)
+      .catch((e: unknown) => {
+        if (!active) return
+        setError(errorMessage(e))
+        setLoading(false)
       })
     return () => {
       active = false
@@ -114,6 +118,7 @@ export default function HojePage() {
     setSheet(false)
   }
 
+  if (error) return <LoadError message={error} />
   if (loading || !today)
     return <p className="pt-8 text-center text-[13px] text-muted">Carregando…</p>
 

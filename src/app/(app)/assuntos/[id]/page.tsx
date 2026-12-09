@@ -20,6 +20,7 @@ import {
   type Rule,
 } from "@/lib/engine/review-rule"
 import type { Subject } from "@/lib/types"
+import { LoadError, errorMessage } from "@/components/mr1/load-error"
 import { dayMonth, daysUntil, plural, sinceLabel, whenLabel } from "@/lib/dates"
 
 const shiftLabel = (shift: number) =>
@@ -39,6 +40,7 @@ function Assunto() {
   const [subject, setSubject] = useState<Subject | null>(null)
   const [rule, setRule] = useState<Rule>(DEFAULT_RULE)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -49,14 +51,17 @@ function Assunto() {
         setRule(currentRule)
         setLoading(false)
       })
-      .catch(() => {
-        if (active) setLoading(false)
+      .catch((e: unknown) => {
+        if (!active) return
+        setError(errorMessage(e))
+        setLoading(false)
       })
     return () => {
       active = false
     }
   }, [id])
 
+  if (error) return <LoadError message={error} />
   if (loading) return CARREGANDO
 
   if (!subject) {
