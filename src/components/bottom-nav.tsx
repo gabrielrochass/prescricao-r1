@@ -2,11 +2,12 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { AlignLeft, Plus, Rows3 } from "lucide-react"
+import { AlignLeft, Plus, Rows3, BookOpen } from "lucide-react"
 
 const TABS = [
   { href: "/hoje", label: "Hoje", icon: AlignLeft },
   { href: "/registrar", label: "Registrar", icon: Plus },
+  { href: "/grade", label: "Grade", icon: BookOpen },
   { href: "/assuntos", label: "Assuntos", icon: Rows3 },
 ] as const
 
