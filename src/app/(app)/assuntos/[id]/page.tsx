@@ -2,13 +2,13 @@
 
 import { Suspense, useEffect, useState } from "react"
 import Link from "next/link"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import { BandTag } from "@/components/mr1/band-tag"
 import { Gauge } from "@/components/mr1/gauge"
 import { Spark } from "@/components/mr1/spark"
 import { getRule } from "@/lib/db/rule"
-import { clearShift, getSubject, lastLogOf } from "@/lib/db/subjects"
+import { clearShift, deleteSubject, getSubject, lastLogOf } from "@/lib/db/subjects"
 import {
   bandIndex,
   bandRange,
@@ -37,6 +37,7 @@ export default function AssuntoPage() {
 
 function Assunto() {
   const { id } = useParams<{ id: string }>()
+  const router = useRouter()
   const [subject, setSubject] = useState<Subject | null>(null)
   const [rule, setRule] = useState<Rule>(DEFAULT_RULE)
   const [loading, setLoading] = useState(true)
@@ -207,6 +208,27 @@ function Assunto() {
           </p>
         </section>
       )}
+
+      {/* Delete */}
+      <section className="pt-2">
+        <button
+          type="button"
+          onClick={async () => {
+            if (!subject) return
+            if (!confirm("Excluir este assunto e todos os registros? Não dá para desfazer.")) return
+            try {
+              await deleteSubject(subject.id)
+              router.push("/assuntos")
+            } catch (e) {
+              console.error(e)
+              alert("Erro ao excluir")
+            }
+          }}
+          className="w-full rounded-card border border-line py-3 text-center text-[13px] font-medium text-down active:scale-[0.98]"
+        >
+          Excluir assunto
+        </button>
+      </section>
     </div>
   )
 }

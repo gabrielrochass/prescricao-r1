@@ -200,3 +200,10 @@ export async function recalcAll(rule: Rule): Promise<void> {
     }),
   )
 }
+
+/** Exclui o assunto e todos os logs associados. */
+export async function deleteSubject(id: string): Promise<void> {
+  // Logs have CASCADE on subject_id, so deleting subject removes logs too
+  const { error } = await getSupabase().from('subjects').delete().eq('id', id)
+  if (error) throw error
+}
