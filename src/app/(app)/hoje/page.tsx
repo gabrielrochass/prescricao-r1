@@ -8,7 +8,7 @@ import { RuleSheet } from "@/components/mr1/rule-sheet"
 import { stepName } from "@/components/mr1/timeline"
 import { getSubjects, lastLogOf, recalcAll, statusOf } from "@/lib/db/subjects"
 import { getGradeLessonCount } from "@/lib/db/grade-lessons"
-import { getDisplayName, getRule, setRuleLevel } from "@/lib/db/rule"
+import { FALLBACK_NAME, getDisplayName, getRule, setRuleLevel } from "@/lib/db/rule"
 import { bandIndex, DEFAULT_RULE, type Rule, type RuleLevel } from "@/lib/engine/review-rule"
 import type { Subject } from "@/lib/types"
 import { useToday } from "@/lib/use-today"
@@ -36,7 +36,7 @@ const GREETINGS = [
 export default function HojePage() {
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [rule, setRule] = useState<Rule>(DEFAULT_RULE)
-  const [name, setName] = useState("")
+  const [name, setName] = useState(FALLBACK_NAME)
   const [gradeTotal, setGradeTotal] = useState(0)
   const [day, setDay] = useState<string | null>(null)
   const [sheet, setSheet] = useState(false)

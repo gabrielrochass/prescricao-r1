@@ -20,12 +20,15 @@ export async function setRuleLevel(level: RuleLevel): Promise<void> {
   if (error) throw error
 }
 
+/** Nome de quem usa o app, para a tela cumprimentar. */
+export const FALLBACK_NAME = 'Duda'
+
 export async function getDisplayName(): Promise<string> {
   const { data, error } = await getSupabase()
     .from('users')
     .select('display_name')
     .eq('id', DEFAULT_USER_ID)
     .single()
-  if (error || !data) return 'Estudante'
+  if (error || !data || !data.display_name) return FALLBACK_NAME
   return data.display_name
 }

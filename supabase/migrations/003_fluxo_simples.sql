@@ -78,7 +78,15 @@ CREATE INDEX idx_study_logs_subject ON study_logs(subject_id, logged_on);
 CREATE INDEX idx_study_logs_user ON study_logs(user_id, logged_on);
 
 -- ============================================================
--- 4. RLS — segue desligada enquanto o app é de um usuário só
+-- 4. SEED — o app é de uma pessoa só, e a tela cumprimenta por nome
+-- ============================================================
+UPDATE users
+   SET display_name = 'Duda'
+ WHERE id = '00000000-0000-0000-0000-000000000001'
+   AND display_name IN ('Estudante', '');
+
+-- ============================================================
+-- 5. RLS — segue desligada enquanto o app é de um usuário só
 -- ============================================================
 ALTER TABLE subjects DISABLE ROW LEVEL SECURITY;
 ALTER TABLE study_logs DISABLE ROW LEVEL SECURITY;
