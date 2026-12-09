@@ -2,15 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { ChevronRight, Ruler } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import { BandTag } from "@/components/mr1/band-tag"
-import { RuleSheet } from "@/components/mr1/rule-sheet"
 import { stepName } from "@/components/mr1/timeline"
-import { getSubjects, getTrackedLessonIds, lastLogOf, recalcAll, statusOf } from "@/lib/db/subjects"
+import { getSubjects, getTrackedLessonIds, lastLogOf, statusOf } from "@/lib/db/subjects"
 import { getGradeLessonCount, getNextSuggestions } from "@/lib/db/grade-lessons"
 import type { GradeLesson } from "@/lib/types"
-import { FALLBACK_NAME, getDisplayName, getRule, setRuleLevel } from "@/lib/db/rule"
-import { bandIndex, DEFAULT_RULE, type Rule, type RuleLevel } from "@/lib/engine/review-rule"
+import { FALLBACK_NAME, getDisplayName, getRule } from "@/lib/db/rule"
+import { bandIndex, DEFAULT_RULE, type Rule } from "@/lib/engine/review-rule"
 import type { Subject } from "@/lib/types"
 import { LoadError, errorMessage } from "@/components/mr1/load-error"
 import { useToday } from "@/lib/use-today"
@@ -41,7 +40,6 @@ export default function HojePage() {
   const [name, setName] = useState(FALLBACK_NAME)
   const [gradeTotal, setGradeTotal] = useState(0)
   const [day, setDay] = useState<string | null>(null)
-  const [sheet, setSheet] = useState(false)
   const [suggestions, setSuggestions] = useState<GradeLesson[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -135,19 +133,6 @@ export default function HojePage() {
     })
   }, [subjects, today])
 
-  async function changeLevel(level: RuleLevel) {
-    const next = { ...rule, level }
-    setRule(next)
-    await setRuleLevel(level)
-    await recalcAll(next)
-    const [list, currentRule, displayName, total, trackedIds] = await fetchAll()
-    setSubjects(list)
-    setRule(currentRule)
-    setName(displayName)
-    setGradeTotal(total)
-    setSuggestions(await getNextSuggestions(trackedIds, 3))
-    setSheet(false)
-  }
 
   if (error) return <LoadError message={error} />
   if (loading || !today)
@@ -366,16 +351,6 @@ export default function HojePage() {
         </section>
       )}
 
-      <button
-        type="button"
-        onClick={() => setSheet(true)}
-        className="panel flex items-center justify-center gap-2 p-3.5 text-sm font-semibold"
-      >
-        <Ruler className="h-4 w-4 text-trace" />
-        Régua de revisão
-      </button>
-
-      {sheet && <RuleSheet rule={rule} onLevel={changeLevel} onClose={() => setSheet(false)} />}
     </div>
   )
 }
