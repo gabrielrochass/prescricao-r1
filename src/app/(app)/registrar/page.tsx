@@ -50,6 +50,7 @@ function Registrar() {
   const router = useRouter()
   const params = useSearchParams()
   const presetId = params.get("assunto")
+  const presetLessonId = params.get("lesson")
 
   const [rule, setRule] = useState<Rule>(DEFAULT_RULE)
   const [lessons, setLessons] = useState<GradeLesson[]>([])
@@ -84,10 +85,26 @@ function Registrar() {
         setSubjects(allSubjects)
         setDone(currentRule.questions)
         setCorrect(Math.round(currentRule.questions * 0.75))
+
         if (preset) {
+          // Came from ?assunto=<subject_id>
           setSubject(preset)
           setPicking(false)
+        } else if (presetLessonId) {
+          // Came from ?lesson=<grade_lesson_id> (Grade page link)
+          const matchedLesson = allLessons.find((l) => l.id === presetLessonId)
+          if (matchedLesson) {
+            // Check if already tracked as a subject
+            const existing = allSubjects.find((s) => s.grade_lesson_id === presetLessonId)
+            if (existing) {
+              setSubject(existing)
+            } else {
+              setLesson(matchedLesson)
+            }
+            setPicking(false)
+          }
         }
+
         setLoading(false)
       })
       .catch((e: unknown) => {
@@ -98,7 +115,7 @@ function Registrar() {
     return () => {
       active = false
     }
-  }, [presetId])
+  }, [presetId, presetLessonId])
 
   const trackedByLesson = useMemo(() => {
     const map = new Map<string, Subject>()

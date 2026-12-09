@@ -109,6 +109,32 @@ export default function HojePage() {
     ? Math.round(((subjects.length - waiting.length) / subjects.length) * 100)
     : 100
 
+  // Streak: consecutive days with at least one log (counting backwards from today)
+  const streak = useMemo(() => {
+    if (!today) return 0
+    const allDates = new Set(
+      subjects.flatMap((s) => (s.logs ?? []).map((l) => l.logged_on))
+    )
+    let count = 0
+    for (let i = 0; i < 365; i++) {
+      const d = shiftISO(today, -i)
+      if (allDates.has(d)) count++
+      else if (i > 0) break // allow today to not have a log yet
+    }
+    return count
+  }, [subjects, today])
+
+  // Last 7 days accuracy for spark line
+  const recentAccuracy = useMemo(() => {
+    if (!today) return []
+    const last7 = Array.from({ length: 7 }, (_, i) => shiftISO(today, -(6 - i)))
+    return last7.map((d) => {
+      const dayLogs = subjects.flatMap((s) => (s.logs ?? []).filter((l) => l.logged_on === d))
+      if (dayLogs.length === 0) return null
+      return Math.round(dayLogs.reduce((s, l) => s + l.accuracy, 0) / dayLogs.length)
+    })
+  }, [subjects, today])
+
   async function changeLevel(level: RuleLevel) {
     const next = { ...rule, level }
     setRule(next)
@@ -152,11 +178,32 @@ export default function HojePage() {
             style={{ width: `${gradeTotal ? Math.max(2, Math.round((tracked / gradeTotal) * 100)) : 2}%` }}
           />
         </div>
-        <div className="mt-3.5 grid grid-cols-3 gap-2.5">
-          <Stat value={String(registros)} label="registros feitos" />
+        <div className="mt-3.5 grid grid-cols-4 gap-2">
+          <Stat value={String(registros)} label="registros" />
           <Stat value={`${average}%`} label="acerto médio" />
           <Stat value={`${onTrack}%`} label="em dia" accent={onTrack === 100} />
+          <Stat value={streak > 0 ? `${streak}d` : "—"} label="sequência" accent={streak >= 7} />
         </div>
+
+        {/* Mini accuracy spark — last 7 days */}
+        {recentAccuracy.some((v) => v !== null) && (
+          <div className="mt-3 flex items-end gap-[3px] h-[28px]">
+            {recentAccuracy.map((val, i) => (
+              <div
+                key={i}
+                className="flex-1 rounded-sm transition-all"
+                style={{
+                  height: val !== null ? `${Math.max(12, (val / 100) * 28)}px` : "4px",
+                  background: val !== null
+                    ? val >= 80 ? "var(--trace)" : val >= 60 ? "var(--hold)" : "var(--down)"
+                    : "var(--line)",
+                  opacity: val !== null ? 1 : 0.4,
+                }}
+                title={val !== null ? `${val}%` : "sem registro"}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       <section id="dia">
