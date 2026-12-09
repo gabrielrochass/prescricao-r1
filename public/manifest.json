@@ -1,11 +1,11 @@
 {
   "name": "MR1",
   "short_name": "MR1",
-  "description": "Cronograma de estudo para residência médica",
+  "description": "Registre o estudo e o acerto decide quando a revisão volta",
   "start_url": "/hoje",
   "display": "standalone",
-  "background_color": "#FFFFFF",
-  "theme_color": "#C23B6C",
+  "background_color": "#EFF2F0",
+  "theme_color": "#EFF2F0",
   "icons": [
     {
       "src": "/icon-192.png",

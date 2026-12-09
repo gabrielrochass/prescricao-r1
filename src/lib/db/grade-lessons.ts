@@ -1,41 +1,20 @@
-import { supabase } from '../supabase'
+import { getSupabase } from '../supabase'
 import type { GradeLesson } from '../types'
 
+/** A grade do EMR inteira, na ordem de prioridade da própria grade. */
 export async function getGradeLessons(): Promise<GradeLesson[]> {
-  const { data, error } = await supabase
+  const { data, error } = await getSupabase()
     .from('grade_lessons')
-    .select('*')
+    .select('id, emr_order, name, big_area, category, relevance, sort_order')
     .order('sort_order')
   if (error) throw error
   return data
 }
 
-export async function getGradeLessonsByCategory(category: string): Promise<GradeLesson[]> {
-  const { data, error } = await supabase
+export async function getGradeLessonCount(): Promise<number> {
+  const { count, error } = await getSupabase()
     .from('grade_lessons')
-    .select('*')
-    .eq('category', category)
-    .order('sort_order')
+    .select('*', { count: 'exact', head: true })
   if (error) throw error
-  return data
-}
-
-export async function getGradeLessonsByArea(bigArea: string): Promise<GradeLesson[]> {
-  const { data, error } = await supabase
-    .from('grade_lessons')
-    .select('*')
-    .eq('big_area', bigArea)
-    .order('sort_order')
-  if (error) throw error
-  return data
-}
-
-export async function getGradeLesson(id: string): Promise<GradeLesson | null> {
-  const { data, error } = await supabase
-    .from('grade_lessons')
-    .select('*')
-    .eq('id', id)
-    .single()
-  if (error) return null
-  return data
+  return count ?? 0
 }

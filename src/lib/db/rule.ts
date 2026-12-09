@@ -1,0 +1,31 @@
+import { getSupabase, DEFAULT_USER_ID } from '../supabase'
+import { DEFAULT_RULE, type Rule, type RuleLevel } from '../engine/review-rule'
+
+/** A régua do aluno. Cai no padrão se o usuário ainda não existir no banco. */
+export async function getRule(): Promise<Rule> {
+  const { data, error } = await getSupabase()
+    .from('users')
+    .select('rule_level, rule_questions')
+    .eq('id', DEFAULT_USER_ID)
+    .single()
+  if (error || !data) return DEFAULT_RULE
+  return { level: data.rule_level as RuleLevel, questions: data.rule_questions }
+}
+
+export async function setRuleLevel(level: RuleLevel): Promise<void> {
+  const { error } = await getSupabase()
+    .from('users')
+    .update({ rule_level: level, updated_at: new Date().toISOString() })
+    .eq('id', DEFAULT_USER_ID)
+  if (error) throw error
+}
+
+export async function getDisplayName(): Promise<string> {
+  const { data, error } = await getSupabase()
+    .from('users')
+    .select('display_name')
+    .eq('id', DEFAULT_USER_ID)
+    .single()
+  if (error || !data) return 'Estudante'
+  return data.display_name
+}

@@ -1,156 +1,165 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-heading);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-
-  /* MR1 semantic colors */
-  --color-mr1-bg: #FCF8F9;
-  --color-mr1-card: #FFFFFF;
-  --color-mr1-text: #4A2B3F;
-  --color-mr1-text2: #7C6673;
-  --color-mr1-lines: #F1E4E9;
-  --color-mr1-action: #C23B6C;
-  --color-mr1-orange-bg: #FFF0E6;
-  --color-mr1-orange-tag: #FFC9A6;
-  --color-mr1-orange: #E06A1B;
-  --color-mr1-pink-bg: #FFEEF3;
-  --color-mr1-pink-tag: #FFC2D6;
-  --color-mr1-pink: #D94E7F;
-  --color-mr1-butter: #FFF6D6;
-}
-
-/* MR1 Design System — PRD "Visual e acessibilidade"
-   Fundo rosado, texto ameixa, ação framboesa
-   Sem preto, sem marrom, sem degradê */
+/* ──────────────────────────────────────────────────────────────
+   Sistema visual MR1
+   Fundo porcelana, tinta escura, teal como único acento de ação.
+   Âmbar e terracota só carregam significado: faixa de acerto.
+   Sem sombra difusa — a hierarquia vem de fio de cabelo e espaço.
+   ────────────────────────────────────────────────────────────── */
 
 :root {
-  --background: #FCF8F9;
-  --foreground: #4A2B3F;
-  --card: #FFFFFF;
-  --card-foreground: #4A2B3F;
-  --popover: #FFFFFF;
-  --popover-foreground: #4A2B3F;
-  --primary: #C23B6C;
-  --primary-foreground: #FFFFFF;
-  --secondary: #FFEEF3;
-  --secondary-foreground: #4A2B3F;
-  --muted: #F1E4E9;
-  --muted-foreground: #7C6673;
-  --accent: #FFF0E6;
-  --accent-foreground: #4A2B3F;
-  --destructive: #C23B6C;
-  --border: #F1E4E9;
-  --input: #F1E4E9;
-  --ring: #C23B6C;
-  --chart-1: #E06A1B;
-  --chart-2: #D94E7F;
-  --chart-3: #C23B6C;
-  --radius: 0.75rem;
-  --font-heading: 'Instrument Serif', Georgia, serif;
+  --paper: #EFF2F0;
+  --surface: #FFFFFF;
+  --ink: #16211F;
+  --muted: #66736F;
+  --line: #DCE3E0;
+
+  --trace: #0B7D6B;
+  --trace-soft: #E2F0EC;
+  --space: #0B7D6B;
+  --space-soft: #E2F0EC;
+  --hold: #B07410;
+  --hold-soft: #FBF0DC;
+  --down: #B8403A;
+  --down-soft: #FAE7E4;
+
+  --radius: 14px;
+}
+
+.dark {
+  --paper: #0C1312;
+  --surface: #151E1C;
+  --ink: #E9EFEC;
+  --muted: #8A9A95;
+  --line: #263330;
+
+  --trace: #3FD6B0;
+  --trace-soft: #13302A;
+  --space: #3FD6B0;
+  --space-soft: #13302A;
+  --hold: #E2A33C;
+  --hold-soft: #2E2514;
+  --down: #F0736A;
+  --down-soft: #331B19;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-trace: var(--trace);
+  --color-trace-soft: var(--trace-soft);
+  --color-space: var(--space);
+  --color-space-soft: var(--space-soft);
+  --color-hold: var(--hold);
+  --color-hold-soft: var(--hold-soft);
+  --color-down: var(--down);
+  --color-down-soft: var(--down-soft);
+
+  --font-sans: var(--font-instrument-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-azeret-mono), ui-monospace, monospace;
+
+  --radius-card: var(--radius);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    -webkit-tap-highlight-color: transparent;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
+
   html {
-    @apply font-sans;
+    color-scheme: light dark;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  /* Números medidos: tabular, para a coluna de valores não dançar. */
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  /* WCAG 2.2 AA — alvo mínimo de toque. */
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
   }
 }
 
-/* Utility classes for MR1 typography */
-.font-display {
-  font-family: 'Instrument Serif', Georgia, serif;
-  font-style: italic;
+/* Fio de cabelo: a única divisória do sistema. */
+.hairline {
+  border-top: 1px solid var(--line);
 }
 
-/* Agenda item type colors */
-.agenda-study { background-color: #FFF0E6; color: #E06A1B; }
-.agenda-fixation { background-color: #FFF0E6; color: #E06A1B; }
-.agenda-review { background-color: #FFEEF3; color: #D94E7F; }
-.agenda-simulado { background-color: #FFEEF3; color: #D94E7F; }
-.agenda-guaranteed { background-color: #FFEEF3; color: #D94E7F; }
-.agenda-late { background-color: #FFF6D6; color: #4A2B3F; }
-
-/* Day over limit */
-.day-over-limit { background-color: #FFF6D6; }
-
-/* Touch targets — WCAG 2.2 AA min 44px */
-.touch-target {
-  min-height: 44px;
-  min-width: 44px;
+.panel {
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
 }
 
-/* Global tap/press feedback for interactive elements */
+/* Linha do tempo das próximas revisões. */
+.tl-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+}
+
+.tl-dot[data-next="true"] {
+  width: 13px;
+  height: 13px;
+  background: var(--trace);
+  border-color: var(--trace);
+  box-shadow: 0 0 0 4px var(--trace-soft);
+}
+
+.tl-dot[data-forecast="true"] {
+  border-style: dashed;
+  background: transparent;
+}
+
+/* Feedback de toque global. */
 button:not(:disabled):active,
-a:active,
-[role="button"]:not(:disabled):active {
+a:active {
   transform: scale(0.97);
   transition: transform 0.1s ease;
 }
 
-/* Clickable row hover for list items */
-.list-row-interactive {
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-.list-row-interactive:hover {
-  background-color: #FCF8F9;
-}
-.list-row-interactive:active {
-  background-color: #F1E4E9;
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
-/* Non-interactive row — no pointer, no hover */
-.list-row-static {
-  cursor: default;
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
 }
 
-/* Loading spinner */
-@keyframes mr1-spin {
-  to { transform: rotate(360deg); }
+@keyframes seal {
+  from { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.06); }
+  to { transform: scale(1); opacity: 1; }
 }
-.mr1-spinner {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  border: 2px solid #F1E4E9;
-  border-top-color: #C23B6C;
-  border-radius: 50%;
-  animation: mr1-spin 0.6s linear infinite;
-  vertical-align: middle;
-  flex-shrink: 0;
+
+.animate-rise { animation: rise 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.animate-sheet-up { animation: sheet-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.animate-seal { animation: seal 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
