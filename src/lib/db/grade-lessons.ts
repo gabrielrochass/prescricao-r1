@@ -18,3 +18,10 @@ export async function getGradeLessonCount(): Promise<number> {
   if (error) throw error
   return count ?? 0
 }
+
+/** Próximas aulas da grade que ainda não foram estudadas, na ordem de prioridade. */
+export async function getNextSuggestions(trackedIds: string[], limit = 3): Promise<GradeLesson[]> {
+  const all = await getGradeLessons()
+  const set = new Set(trackedIds)
+  return all.filter((l) => !set.has(l.id)).slice(0, limit)
+}

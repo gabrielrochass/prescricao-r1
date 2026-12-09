@@ -6,8 +6,9 @@ import { ChevronRight, Ruler } from "lucide-react"
 import { BandTag } from "@/components/mr1/band-tag"
 import { RuleSheet } from "@/components/mr1/rule-sheet"
 import { stepName } from "@/components/mr1/timeline"
-import { getSubjects, lastLogOf, recalcAll, statusOf } from "@/lib/db/subjects"
-import { getGradeLessonCount } from "@/lib/db/grade-lessons"
+import { getSubjects, getTrackedLessonIds, lastLogOf, recalcAll, statusOf } from "@/lib/db/subjects"
+import { getGradeLessonCount, getNextSuggestions } from "@/lib/db/grade-lessons"
+import type { GradeLesson } from "@/lib/types"
 import { FALLBACK_NAME, getDisplayName, getRule, setRuleLevel } from "@/lib/db/rule"
 import { bandIndex, DEFAULT_RULE, type Rule, type RuleLevel } from "@/lib/engine/review-rule"
 import type { Subject } from "@/lib/types"
@@ -41,24 +42,27 @@ export default function HojePage() {
   const [gradeTotal, setGradeTotal] = useState(0)
   const [day, setDay] = useState<string | null>(null)
   const [sheet, setSheet] = useState(false)
+  const [suggestions, setSuggestions] = useState<GradeLesson[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const clientToday = useToday()
 
   const fetchAll = useCallback(
-    () => Promise.all([getSubjects(), getRule(), getDisplayName(), getGradeLessonCount()]),
+    () => Promise.all([getSubjects(), getRule(), getDisplayName(), getGradeLessonCount(), getTrackedLessonIds()]),
     [],
   )
 
   useEffect(() => {
     let active = true
     fetchAll()
-      .then(([list, currentRule, displayName, total]) => {
+      .then(async ([list, currentRule, displayName, total, trackedIds]) => {
         if (!active) return
         setSubjects(list)
         setRule(currentRule)
         setName(displayName)
         setGradeTotal(total)
+        const next = await getNextSuggestions(trackedIds, 3)
+        if (active) setSuggestions(next)
         setLoading(false)
       })
       .catch((e: unknown) => {
@@ -110,11 +114,12 @@ export default function HojePage() {
     setRule(next)
     await setRuleLevel(level)
     await recalcAll(next)
-    const [list, currentRule, displayName, total] = await fetchAll()
+    const [list, currentRule, displayName, total, trackedIds] = await fetchAll()
     setSubjects(list)
     setRule(currentRule)
     setName(displayName)
     setGradeTotal(total)
+    setSuggestions(await getNextSuggestions(trackedIds, 3))
     setSheet(false)
   }
 
@@ -228,6 +233,51 @@ export default function HojePage() {
           })}
         </div>
       </section>
+
+      {/* Suggestions: next lessons from EMR grade */}
+      {suggestions.length > 0 && (
+        <section>
+          <div className="mb-2.5 flex items-baseline justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+              Sugestão de estudo
+            </p>
+            <Link href="/grade" className="text-xs font-semibold text-trace">
+              Ver grade
+            </Link>
+          </div>
+          <div className="panel overflow-hidden">
+            {suggestions.map((lesson, i) => (
+              <Link
+                key={lesson.id}
+                href={`/registrar?lesson=${lesson.id}`}
+                className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? "hairline" : ""}`}
+              >
+                <span className="mono w-5 text-right text-[11px] text-muted shrink-0">
+                  {lesson.sort_order}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[14px] leading-tight">{lesson.name}</p>
+                  <span className="text-[11px] text-muted">{lesson.big_area}</span>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                    lesson.category === "essential"
+                      ? "bg-down-soft text-down"
+                      : lesson.category === "important"
+                        ? "bg-hold-soft text-hold"
+                        : "bg-space-soft text-space"
+                  }`}
+                >
+                  {lesson.category === "essential" ? "Essencial" : lesson.category === "important" ? "Importante" : "Complementar"}
+                </span>
+              </Link>
+            ))}
+          </div>
+          <p className="mt-2 px-1 text-[11px] text-muted">
+            Na ordem de prioridade do EMR para ENAMED e SES-PE.
+          </p>
+        </section>
+      )}
 
       <button
         type="button"
