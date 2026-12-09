@@ -1,0 +1,227 @@
+"use client"
+
+import { Suspense, useEffect, useState } from "react"
+import Link from "next/link"
+import { useParams } from "next/navigation"
+import { ArrowLeft } from "lucide-react"
+import { BandTag } from "@/components/mr1/band-tag"
+import { Gauge } from "@/components/mr1/gauge"
+import { Spark } from "@/components/mr1/spark"
+import { getRule } from "@/lib/db/rule"
+import { clearShift, getSubject, lastLogOf } from "@/lib/db/subjects"
+import {
+  bandIndex,
+  bandRange,
+  bands,
+  DEFAULT_RULE,
+  outcomeOf,
+  spaceThreshold,
+  keepThreshold,
+  type Rule,
+} from "@/lib/engine/review-rule"
+import type { Subject } from "@/lib/types"
+import { dayMonth, daysUntil, plural, sinceLabel, whenLabel } from "@/lib/dates"
+
+const shiftLabel = (shift: number) =>
+  shift < 0
+    ? `volta ${plural(Math.abs(shift), "nível", "níveis")} mais tarde que a régua`
+    : `volta ${plural(shift, "nível", "níveis")} mais cedo que a régua`
+
+const CARREGANDO = <p className="pt-8 text-center text-[13px] text-muted">Carregando…</p>
+
+/** useParams só resolve no cliente, então a rota espera dentro de um Suspense. */
+export default function AssuntoPage() {
+  return <Suspense fallback={CARREGANDO}>{<Assunto />}</Suspense>
+}
+
+function Assunto() {
+  const { id } = useParams<{ id: string }>()
+  const [subject, setSubject] = useState<Subject | null>(null)
+  const [rule, setRule] = useState<Rule>(DEFAULT_RULE)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([getSubject(id), getRule()])
+      .then(([found, currentRule]) => {
+        if (!active) return
+        setSubject(found)
+        setRule(currentRule)
+        setLoading(false)
+      })
+      .catch(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [id])
+
+  if (loading) return CARREGANDO
+
+  if (!subject) {
+    return (
+      <div className="flex flex-col gap-4 pt-4">
+        <p className="text-[13px] text-muted">Este assunto não está mais em acompanhamento.</p>
+        <Link href="/assuntos" className="text-[13px] font-semibold text-trace">
+          Voltar para Assuntos
+        </Link>
+      </div>
+    )
+  }
+
+  const logs = subject.logs ?? []
+  const last = lastLogOf(subject)
+  const until = daysUntil(subject.next_date)
+  const since = last ? -daysUntil(last.logged_on) : 0
+  const level = rule.level
+  const applied = last ? bands(level)[bandIndex(level, last.accuracy) - subject.streak + subject.shift_levels]?.[1] : null
+
+  async function undoShift() {
+    if (!subject) return
+    const updated = await clearShift(subject, rule)
+    setSubject(updated)
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-start gap-3">
+        <Link href="/assuntos" aria-label="Voltar" className="-ml-1.5 pt-1 text-muted">
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-xl font-semibold tracking-[-0.025em]">{subject.name}</h1>
+          <p className="text-xs text-muted">
+            {[subject.big_area, subject.source === "grade" ? "aula da grade" : "estudo livre"]
+              .filter(Boolean)
+              .join(", ")}
+          </p>
+        </div>
+      </div>
+
+      <section className="panel p-4">
+        <div className="flex items-end justify-between">
+          <div>
+            <span className="mb-[3px] block text-xs text-muted">Último acerto</span>
+            <span className="mono text-[38px] font-semibold leading-none tracking-[-0.04em]">
+              {last ? last.accuracy : "—"}
+              <span className="text-xl">%</span>
+            </span>
+          </div>
+          <Spark values={logs.map((l) => l.accuracy)} />
+        </div>
+        <div className="mt-4">
+          <Gauge accuracy={last ? last.accuracy : 0} level={level} />
+        </div>
+      </section>
+
+      <section className="panel grid grid-cols-[1fr_auto] overflow-hidden">
+        <Cell>Próxima revisão</Cell>
+        <Value>
+          {dayMonth(subject.next_date)}, {whenLabel(until)}
+        </Value>
+
+        <Cell divider>Última revisão</Cell>
+        <Value divider>{last ? `${dayMonth(last.logged_on)}, ${sinceLabel(since)}` : "—"}</Value>
+
+        <Cell divider>Revisões feitas</Cell>
+        <Value divider>{logs.length}</Value>
+
+        <Cell divider>Faixa do último acerto</Cell>
+        <Value divider>
+          {last ? (
+            <BandTag index={bandIndex(level, last.accuracy)}>
+              {bandRange(level, bandIndex(level, last.accuracy))}
+            </BandTag>
+          ) : (
+            "—"
+          )}
+        </Value>
+
+        {subject.streak > 0 && (
+          <p className="hairline col-span-2 px-4 py-3.5 text-xs leading-[1.5] text-trace">
+            Você manteve esse nível de acerto {subject.streak + 1} vezes seguidas, então a revisão
+            ficou mais espaçada
+            {applied ? `: ${plural(applied, "dia", "dias")}` : ""}.
+          </p>
+        )}
+
+        {subject.shift_levels !== 0 && (
+          <div className="hairline col-span-2 flex items-center justify-between px-4 py-3.5">
+            <span className="text-xs text-trace">
+              Ajustado por você, {shiftLabel(subject.shift_levels)}
+            </span>
+            <button type="button" onClick={undoShift} className="text-xs font-semibold text-trace">
+              Desfazer
+            </button>
+          </div>
+        )}
+      </section>
+
+      <Link
+        href={`/registrar?assunto=${subject.id}`}
+        className="rounded-xl bg-trace py-3.5 text-center text-[15px] font-semibold text-white"
+      >
+        Registrar revisão
+      </Link>
+
+      {logs.length > 0 && (
+        <section>
+          <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+            Registros anteriores
+          </p>
+          <div className="panel overflow-hidden">
+            {[...logs].reverse().map((log, i) => {
+              const outcome = outcomeOf(
+                level,
+                log.interval_days,
+                null,
+                log.accuracy,
+              )
+              return (
+                <div
+                  key={log.id}
+                  className={`flex items-center gap-3 px-4 py-3.5 ${i ? "hairline" : ""}`}
+                >
+                  <span className="flex-1">
+                    <span className="mono block text-sm font-semibold">{log.accuracy}%</span>
+                    <span className="text-xs text-muted">
+                      {log.questions_correct} de {log.questions_done}, {dayMonth(log.logged_on)}
+                    </span>
+                  </span>
+                  <BandTag index={bandIndex(level, log.accuracy)}>
+                    {outcome === "up" ? "espaçou" : outcome === "keep" ? "manteve" : "aproximou"}
+                  </BandTag>
+                </div>
+              )
+            })}
+          </div>
+          <p className="mt-2.5 px-1 text-[11px] leading-[1.5] text-muted">
+            Acima de {spaceThreshold(level)}% a revisão espaça; entre {keepThreshold(level)}% e{" "}
+            {spaceThreshold(level) - 1}% ela se mantém; abaixo disso ela se aproxima.
+          </p>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function Cell({ children, divider }: { children: React.ReactNode; divider?: boolean }) {
+  return (
+    <span
+      className={`flex items-center pr-2.5 pl-4 py-3.5 text-[13px] tracking-[-0.01em] text-muted ${divider ? "hairline" : ""}`}
+    >
+      {children}
+    </span>
+  )
+}
+
+function Value({ children, divider }: { children: React.ReactNode; divider?: boolean }) {
+  return (
+    <span
+      className={`mono flex items-center justify-end whitespace-nowrap pr-4 pl-2.5 py-3.5 text-[13px] font-semibold ${divider ? "hairline" : ""}`}
+    >
+      {children}
+    </span>
+  )
+}

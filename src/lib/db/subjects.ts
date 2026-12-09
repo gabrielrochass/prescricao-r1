@@ -1,69 +1,202 @@
-import { supabase, DEFAULT_USER_ID } from '../supabase'
-import type { Subject, Effort, Incidence } from '../types'
-import { format } from 'date-fns'
+import { addDays, format } from 'date-fns'
+import { getSupabase, DEFAULT_USER_ID } from '../supabase'
+import type { Source, Subject, SubjectStatus } from '../types'
+import {
+  applyRule,
+  bands,
+  intervalDays,
+  rawSuggestion,
+  streakFrom,
+  type Rule,
+  type RuleResult,
+} from '../engine/review-rule'
+
+const SELECT = '*, logs:study_logs(*)'
+const today = () => format(new Date(), 'yyyy-MM-dd')
+
+/** Os logs vêm da view aninhada sem ordem garantida; o engine depende dela. */
+function sortLogs(subject: Subject): Subject {
+  const logs = [...(subject.logs ?? [])].sort((a, b) =>
+    a.logged_on === b.logged_on ? a.created_at.localeCompare(b.created_at) : a.logged_on.localeCompare(b.logged_on),
+  )
+  return { ...subject, logs }
+}
 
 export async function getSubjects(): Promise<Subject[]> {
-  const { data, error } = await supabase
+  const { data, error } = await getSupabase()
     .from('subjects')
-    .select('*, grade_lesson:grade_lessons(*)')
+    .select(SELECT)
     .eq('user_id', DEFAULT_USER_ID)
-    .order('created_at')
+    .order('next_date')
   if (error) throw error
-  return data
+  return (data as Subject[]).map(sortLogs)
 }
 
 export async function getSubject(id: string): Promise<Subject | null> {
-  const { data, error } = await supabase
-    .from('subjects')
-    .select('*, grade_lesson:grade_lessons(*)')
-    .eq('id', id)
-    .single()
-  if (error) return null
-  return data
+  const { data, error } = await getSupabase().from('subjects').select(SELECT).eq('id', id).single()
+  if (error || !data) return null
+  return sortLogs(data as Subject)
 }
 
-export async function createSubject(params: {
-  grade_lesson_id: string
-  incidence: Incidence
-  effort: Effort
-  real_time_spent_min?: number
-}): Promise<Subject> {
-  const { data, error } = await supabase
-    .from('subjects')
-    .insert({
-      ...params,
-      incidence_auto: true,
-      study_date: format(new Date(), 'yyyy-MM-dd'),
-      user_id: DEFAULT_USER_ID,
-    })
-    .select('*, grade_lesson:grade_lessons(*)')
-    .single()
-  if (error) throw error
-  return data
-}
-
-export async function updateSubjectIncidence(id: string, incidence: Incidence): Promise<void> {
-  const { error } = await supabase
-    .from('subjects')
-    .update({ incidence, incidence_auto: false })
-    .eq('id', id)
-  if (error) throw error
-}
-
-export async function getStudiedLessonIds(): Promise<string[]> {
-  const { data, error } = await supabase
+export async function getTrackedLessonIds(): Promise<string[]> {
+  const { data, error } = await getSupabase()
     .from('subjects')
     .select('grade_lesson_id')
     .eq('user_id', DEFAULT_USER_ID)
+    .not('grade_lesson_id', 'is', null)
   if (error) throw error
-  return data.map(d => d.grade_lesson_id)
+  return data.map((row) => row.grade_lesson_id as string)
 }
 
-export async function getSubjectCount(): Promise<number> {
-  const { count, error } = await supabase
+export function statusOf(subject: Subject, reference = today()): SubjectStatus {
+  if (subject.next_date < reference) return 'espera'
+  if (subject.next_date === reference) return 'hoje'
+  return 'agendado'
+}
+
+export const lastLogOf = (subject: Subject) => subject.logs?.[subject.logs.length - 1] ?? null
+
+export interface SavedStudy {
+  subject: Subject
+  result: RuleResult
+}
+
+/**
+ * Registra uma rodada: grava o log, atualiza a régua do assunto e marca a data.
+ * Cria o assunto quando é o primeiro registro dele.
+ */
+export async function saveStudy(params: {
+  rule: Rule
+  subjectId: string | null
+  name: string
+  bigArea: string | null
+  source: Source
+  gradeLessonId: string | null
+  done: number
+  correct: number
+}): Promise<SavedStudy> {
+  const { rule, subjectId, done, correct } = params
+  const existing = subjectId ? await getSubject(subjectId) : null
+  const last = existing ? lastLogOf(existing) : null
+
+  const result = applyRule({
+    rule,
+    done,
+    correct,
+    previousAccuracy: last ? last.accuracy : null,
+    streak: existing?.streak ?? 0,
+    shift: existing?.shift_levels ?? 0,
+  })
+
+  const step = existing ? Math.min(existing.step + 1, 9) : 0
+  const nextDate = format(addDays(new Date(), result.intervalDays), 'yyyy-MM-dd')
+
+  let subject: Subject
+  if (existing) {
+    const { data, error } = await getSupabase()
+      .from('subjects')
+      .update({
+        step,
+        streak: result.streak,
+        next_date: nextDate,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', existing.id)
+      .select(SELECT)
+      .single()
+    if (error) throw error
+    subject = data as Subject
+  } else {
+    const { data, error } = await getSupabase()
+      .from('subjects')
+      .insert({
+        user_id: DEFAULT_USER_ID,
+        grade_lesson_id: params.gradeLessonId,
+        name: params.name,
+        big_area: params.bigArea,
+        source: params.source,
+        step,
+        streak: result.streak,
+        shift_levels: 0,
+        next_date: nextDate,
+      })
+      .select(SELECT)
+      .single()
+    if (error) throw error
+    subject = data as Subject
+  }
+
+  const { error: logError } = await getSupabase().from('study_logs').insert({
+    user_id: DEFAULT_USER_ID,
+    subject_id: subject.id,
+    logged_on: today(),
+    questions_done: done,
+    questions_correct: correct,
+    accuracy: result.accuracy,
+    step,
+    interval_days: result.intervalDays,
+    streak: result.streak,
+  })
+  if (logError) throw logError
+
+  const saved = await getSubject(subject.id)
+  return { subject: saved ?? sortLogs(subject), result }
+}
+
+/**
+ * O aluno escolhe outra data para a próxima revisão. O deslocamento fica
+ * guardado no assunto e passa a valer nas revisões seguintes dele.
+ */
+export async function setIntervalIndex(subject: Subject, accuracy: number, index: number, rule: Rule): Promise<Subject> {
+  const shift = index - rawSuggestion(rule.level, accuracy, subject.streak)
+  const days = bands(rule.level)[index][1]
+  const nextDate = format(addDays(new Date(), days), 'yyyy-MM-dd')
+  const { data, error } = await getSupabase()
     .from('subjects')
-    .select('*', { count: 'exact', head: true })
-    .eq('user_id', DEFAULT_USER_ID)
+    .update({ shift_levels: shift, next_date: nextDate, updated_at: new Date().toISOString() })
+    .eq('id', subject.id)
+    .select(SELECT)
+    .single()
   if (error) throw error
-  return count ?? 0
+  return sortLogs(data as Subject)
+}
+
+/** Desfaz o ajuste manual e recalcula a data pelo último registro. */
+export async function clearShift(subject: Subject, rule: Rule): Promise<Subject> {
+  const last = lastLogOf(subject)
+  const updates: Record<string, unknown> = { shift_levels: 0, updated_at: new Date().toISOString() }
+  if (last) {
+    const days = intervalDays(rule.level, last.accuracy, 0, subject.streak)
+    updates.next_date = format(addDays(new Date(last.logged_on + 'T00:00:00'), days), 'yyyy-MM-dd')
+  }
+  const { data, error } = await getSupabase()
+    .from('subjects')
+    .update(updates)
+    .eq('id', subject.id)
+    .select(SELECT)
+    .single()
+  if (error) throw error
+  return sortLogs(data as Subject)
+}
+
+/**
+ * Trocar o nível da régua move a tabela inteira, então as datas marcadas
+ * precisam ser recalculadas a partir do último registro de cada assunto.
+ */
+export async function recalcAll(rule: Rule): Promise<void> {
+  const subjects = await getSubjects()
+  await Promise.all(
+    subjects.map((subject) => {
+      const last = lastLogOf(subject)
+      if (!last) return Promise.resolve()
+      const streak = streakFrom(rule.level, (subject.logs ?? []).map((l) => l.accuracy))
+      const days = intervalDays(rule.level, last.accuracy, subject.shift_levels, streak)
+      const nextDate = format(addDays(new Date(last.logged_on + 'T00:00:00'), days), 'yyyy-MM-dd')
+      return getSupabase()
+        .from('subjects')
+        .update({ streak, next_date: nextDate, updated_at: new Date().toISOString() })
+        .eq('id', subject.id)
+        .then(() => undefined)
+    }),
+  )
 }
