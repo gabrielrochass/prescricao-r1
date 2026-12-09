@@ -175,9 +175,9 @@ function Registrar() {
 
   if (picking) {
     const query = search.trim().toLowerCase()
-    const matches = lessons
-      .filter((l) => !query || l.name.toLowerCase().includes(query) || l.big_area.toLowerCase().includes(query))
-      .slice(0, 40)
+    const matches = lessons.filter(
+      (l) => !query || l.name.toLowerCase().includes(query) || l.big_area.toLowerCase().includes(query),
+    )
     return (
       <div className="flex flex-col gap-4">
         <div className="flex items-baseline justify-between">
@@ -217,6 +217,12 @@ function Registrar() {
             <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
           </button>
         )}
+
+        <p className="px-1 text-xs text-muted">
+          {query
+            ? `${plural(matches.length, "aula encontrada", "aulas encontradas")} na grade do EMR`
+            : `Grade do EMR completa, ${plural(lessons.length, "aula", "aulas")}`}
+        </p>
 
         <div className="panel overflow-hidden">
           {matches.map((l, i) => {
