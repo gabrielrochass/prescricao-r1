@@ -5,7 +5,7 @@ import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import { BandTag } from "@/components/mr1/band-tag"
 import { stepName } from "@/components/mr1/timeline"
-import { getSubjects, getTrackedLessonIds, getDailyGoal, getQuestionsOnDate, lastLogOf, statusOf } from "@/lib/db/subjects"
+import { getSubjects, getTrackedLessonIds, getDailyGoal, setDailyGoal as saveDailyGoal, getQuestionsOnDate, lastLogOf, statusOf } from "@/lib/db/subjects"
 import { getGradeLessonCount, getNextSuggestions } from "@/lib/db/grade-lessons"
 import type { GradeLesson } from "@/lib/types"
 import { FALLBACK_NAME, getDisplayName, getRule } from "@/lib/db/rule"
@@ -42,6 +42,7 @@ export default function HojePage() {
   const [day, setDay] = useState<string | null>(null)
   const [suggestions, setSuggestions] = useState<GradeLesson[]>([])
   const [dailyGoal, setDailyGoal] = useState(30)
+  const [editingGoal, setEditingGoal] = useState(false)
   const [questionsToday, setQuestionsToday] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -164,9 +165,31 @@ export default function HojePage() {
           <div className="flex-1">
             <div className="flex items-baseline justify-between mb-1">
               <span className="text-[13px] font-semibold">Questões hoje</span>
-              <span className={`mono text-xs font-semibold ${questionsToday >= dailyGoal ? "text-trace" : "text-muted"}`}>
-                {questionsToday} de {dailyGoal}
-              </span>
+              {editingGoal ? (
+                <span className="flex items-center gap-1">
+                  <span className="mono text-xs text-muted">{questionsToday} de</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    autoFocus
+                    value={dailyGoal}
+                    onChange={(e) => setDailyGoal(Math.max(1, parseInt(e.target.value) || 1))}
+                    onBlur={async () => {
+                      setEditingGoal(false)
+                      await saveDailyGoal(dailyGoal)
+                    }}
+                    onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur() }}
+                    className="mono w-10 text-xs font-semibold text-right bg-transparent border-b border-trace outline-none"
+                  />
+                </span>
+              ) : (
+                <button
+                  onClick={() => setEditingGoal(true)}
+                  className={`mono text-xs font-semibold active:opacity-70 ${questionsToday >= dailyGoal ? "text-trace" : "text-muted"}`}
+                >
+                  {questionsToday} de {dailyGoal} ✎
+                </button>
+              )}
             </div>
             <div className="h-[5px] overflow-hidden rounded-full bg-line">
               <i
@@ -297,14 +320,17 @@ export default function HojePage() {
             )
           })}
         </div>
-        {/* Week stats */}
-        <div className="mt-2.5 flex gap-2 text-[11px] text-muted">
-          <span>{week.reduce((s, iso) => s + onDate(iso).filter(s2 => s2.step === 0).length, 0)} temas novos</span>
-          <span>·</span>
-          <span>{week.reduce((s, iso) => s + onDate(iso).filter(s2 => s2.step > 0).length, 0)} revisões</span>
-          <span>·</span>
-          <span className="mono">{weekCount * rule.questions}q previstas</span>
-        </div>
+        {/* Week summary */}
+        {weekCount > 0 && (
+          <div className="panel mt-2.5 px-3.5 py-2.5 flex items-center justify-between text-[11px]">
+            <span className="text-muted">
+              <span className="font-semibold text-ink">{weekCount}</span> {plural(weekCount, "revisão", "revisões")} nesta semana
+            </span>
+            <span className="mono text-muted">
+              {weekCount * rule.questions} questões
+            </span>
+          </div>
+        )}
       </section>
 
       {/* Suggestions: next lessons from EMR grade */}

@@ -7,7 +7,8 @@ import { BottomSheet } from "@/components/mr1/bottom-sheet"
 import { BandTag } from "@/components/mr1/band-tag"
 import { stepName } from "@/components/mr1/timeline"
 import { getRule } from "@/lib/db/rule"
-import { getSubjects, lastLogOf, statusOf } from "@/lib/db/subjects"
+import { getSubjects, getTrackedLessonIds, lastLogOf, statusOf } from "@/lib/db/subjects"
+import { getGradeLessonCount } from "@/lib/db/grade-lessons"
 import { bandIndex, DEFAULT_RULE, type Rule } from "@/lib/engine/review-rule"
 import type { Source, Subject, SubjectStatus } from "@/lib/types"
 import { LoadError, errorMessage } from "@/components/mr1/load-error"
@@ -40,14 +41,18 @@ export default function AssuntosPage() {
   const [step, setStep] = useState<number | null>(null)
   const [source, setSource] = useState<Source | null>(null)
   const [sheet, setSheet] = useState<Dimension | null>(null)
+  const [gradeTotal, setGradeTotal] = useState(0)
+  const [trackedCount, setTrackedCount] = useState(0)
 
   useEffect(() => {
     let active = true
-    Promise.all([getSubjects(), getRule()])
-      .then(([list, currentRule]) => {
+    Promise.all([getSubjects(), getRule(), getGradeLessonCount(), getTrackedLessonIds()])
+      .then(([list, currentRule, total, tracked]) => {
         if (!active) return
         setSubjects(list)
         setRule(currentRule)
+        setGradeTotal(total)
+        setTrackedCount(tracked.length)
         setLoading(false)
       })
       .catch((e: unknown) => {
@@ -95,10 +100,29 @@ export default function AssuntosPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold tracking-[-0.025em]">Assuntos</h1>
 
-      <section className="panel overflow-hidden">
-        <StatRow label="Em acompanhamento" value={subjects.length} />
-        <StatRow label="Programadas para hoje" value={byStatus("hoje")} divider />
-        <StatRow label="Em espera" value={byStatus("espera")} divider />
+      {/* Grade progress + stats */}
+      <section className="panel p-4">
+        <div className="flex items-baseline justify-between mb-1">
+          <span className="text-[13px] font-semibold">Grade do EMR</span>
+          <span className="mono text-xs text-muted">{trackedCount} de {gradeTotal} aulas</span>
+        </div>
+        <div className="h-[5px] overflow-hidden rounded-full bg-line">
+          <i className="block h-full rounded-full bg-trace" style={{ width: `${gradeTotal ? Math.max(2, Math.round((trackedCount / gradeTotal) * 100)) : 2}%` }} />
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className="flex flex-col gap-0.5">
+            <span className="mono text-[17px] font-semibold">{subjects.length}</span>
+            <span className="text-[10px] text-muted">acompanhando</span>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className="mono text-[17px] font-semibold text-trace">{byStatus("hoje")}</span>
+            <span className="text-[10px] text-muted">para hoje</span>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className={`mono text-[17px] font-semibold ${byStatus("espera") > 0 ? "text-hold" : ""}`}>{byStatus("espera")}</span>
+            <span className="text-[10px] text-muted">atrasadas</span>
+          </div>
+        </div>
       </section>
 
       <div className="flex flex-wrap gap-2">
