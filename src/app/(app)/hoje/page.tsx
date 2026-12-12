@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
+import { BottomSheet } from "@/components/mr1/bottom-sheet"
+import { Dial } from "@/components/mr1/dial"
 import { BandTag } from "@/components/mr1/band-tag"
 import { stepName } from "@/components/mr1/timeline"
 import { getSubjects, getTrackedLessonIds, getDailyGoal, setDailyGoal as saveDailyGoal, getQuestionsOnDate, lastLogOf, statusOf } from "@/lib/db/subjects"
@@ -165,31 +167,12 @@ export default function HojePage() {
           <div className="flex-1">
             <div className="flex items-baseline justify-between mb-1">
               <span className="text-[13px] font-semibold">Questões hoje</span>
-              {editingGoal ? (
-                <span className="flex items-center gap-1">
-                  <span className="mono text-xs text-muted">{questionsToday} de</span>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    autoFocus
-                    value={dailyGoal}
-                    onChange={(e) => setDailyGoal(Math.max(1, parseInt(e.target.value) || 1))}
-                    onBlur={async () => {
-                      setEditingGoal(false)
-                      await saveDailyGoal(dailyGoal)
-                    }}
-                    onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur() }}
-                    className="mono w-10 text-xs font-semibold text-right bg-transparent border-b border-trace outline-none"
-                  />
-                </span>
-              ) : (
-                <button
-                  onClick={() => setEditingGoal(true)}
-                  className={`mono text-xs font-semibold active:opacity-70 ${questionsToday >= dailyGoal ? "text-trace" : "text-muted"}`}
-                >
-                  {questionsToday} de {dailyGoal} ✎
-                </button>
-              )}
+              <button
+                onClick={() => setEditingGoal(true)}
+                className={`mono text-xs font-semibold active:opacity-70 ${questionsToday >= dailyGoal ? "text-trace" : "text-muted"}`}
+              >
+                {questionsToday} de {dailyGoal}
+              </button>
             </div>
             <div className="h-[5px] overflow-hidden rounded-full bg-line">
               <i
@@ -320,17 +303,6 @@ export default function HojePage() {
             )
           })}
         </div>
-        {/* Week summary */}
-        {weekCount > 0 && (
-          <div className="panel mt-2.5 px-3.5 py-2.5 flex items-center justify-between text-[11px]">
-            <span className="text-muted">
-              <span className="font-semibold text-ink">{weekCount}</span> {plural(weekCount, "revisão", "revisões")} nesta semana
-            </span>
-            <span className="mono text-muted">
-              {weekCount * rule.questions} questões
-            </span>
-          </div>
-        )}
       </section>
 
       {/* Suggestions: next lessons from EMR grade */}
@@ -378,6 +350,23 @@ export default function HojePage() {
         </section>
       )}
 
+      {editingGoal && (
+        <BottomSheet title="Meta diária" onClose={async () => { setEditingGoal(false); await saveDailyGoal(dailyGoal) }}>
+          <p className="text-[13px] text-muted mb-4">Quantas questões por dia você quer fazer?</p>
+          <Dial
+            label="Questões por dia"
+            value={dailyGoal}
+            onChange={(d) => setDailyGoal(Math.max(5, Math.min(200, dailyGoal + d * 5)))}
+          />
+          <button
+            type="button"
+            onClick={async () => { setEditingGoal(false); await saveDailyGoal(dailyGoal) }}
+            className="mt-6 w-full rounded-xl bg-trace py-3 text-[15px] font-semibold text-white active:scale-[0.98]"
+          >
+            Salvar
+          </button>
+        </BottomSheet>
+      )}
     </div>
   )
 }
