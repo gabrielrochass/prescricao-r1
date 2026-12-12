@@ -124,12 +124,12 @@ export default function CalendarioPage() {
                 }`}>
                   {d.getDate()}
                 </span>
-                {count > 0 && (
-                  <span className={`mono text-[9px] mt-0.5 font-semibold leading-none ${
-                    isSelected ? "text-white/80" : hasOverdue ? "text-hold" : "text-trace"
-                  }`}>
-                    {count}
-                  </span>
+                {count > 0 ? (
+                  <span className={`mt-1 h-[5px] w-[5px] rounded-full ${
+                    isSelected ? "bg-white/80" : hasOverdue ? "bg-hold" : "bg-trace"
+                  }`} />
+                ) : (
+                  <span className="mt-1 h-[5px]" />
                 )}
               </button>
             )

@@ -186,29 +186,34 @@ export default function HojePage() {
               </span>
               {streak > 0 && <Flame streak={streak} />}
             </span>
-            <span className="text-[10px] text-muted">dias</span>
+            <span className="text-[10px] text-muted">dias seguidos</span>
           </div>
         </div>
 
-        {/* Mini accuracy bars — only if data exists */}
+        {/* Accuracy last 7 days — with labels */}
         {recentAccuracy.some((v) => v !== null) && (
           <div className="mt-3 pt-3 border-t border-line">
-            <div className="flex items-end gap-[3px] h-[24px]">
+            <p className="text-[10px] font-semibold text-muted mb-2">Acerto por dia</p>
+            <div className="flex items-end gap-1 h-[32px]">
               {recentAccuracy.map((val, i) => (
-                <div
-                  key={i}
-                  className="flex-1 rounded-sm"
-                  style={{
-                    height: val !== null ? `${Math.max(3, (val / 100) * 24)}px` : "2px",
-                    background: val !== null
-                      ? val >= 80 ? "var(--trace)" : val >= 60 ? "var(--hold)" : "var(--down)"
-                      : "var(--line)",
-                    opacity: val !== null ? 1 : 0.25,
-                  }}
-                />
+                <div key={i} className="flex-1 flex flex-col items-center">
+                  {val !== null && (
+                    <span className="mono text-[8px] font-semibold text-muted mb-0.5">{val}%</span>
+                  )}
+                  <div
+                    className="w-full rounded-sm"
+                    style={{
+                      height: val !== null ? `${Math.max(4, (val / 100) * 20)}px` : "2px",
+                      background: val !== null
+                        ? val >= 80 ? "var(--trace)" : val >= 60 ? "var(--hold)" : "var(--down)"
+                        : "var(--line)",
+                      opacity: val !== null ? 1 : 0.25,
+                    }}
+                  />
+                </div>
               ))}
             </div>
-            <div className="flex gap-[3px] mt-0.5">
+            <div className="flex gap-1 mt-1">
               {recentAccuracy.map((_, i) => (
                 <span key={i} className="flex-1 text-center text-[8px] text-muted">
                   {weekdayShort(shiftISO(today!, -(6 - i)))}

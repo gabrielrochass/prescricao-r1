@@ -319,7 +319,7 @@ function Registrar() {
       </button>
 
       {/* Date + "só assisti" */}
-      <div className="panel flex items-center justify-between px-4 py-3">
+      <label className="panel flex items-center justify-between px-4 py-3 cursor-pointer active:scale-[0.98]">
         <span className="text-[13px] text-muted">Quando estudou?</span>
         <input
           type="date"
@@ -328,7 +328,7 @@ function Registrar() {
           onChange={(e) => setLoggedOn(e.target.value)}
           className="text-[13px] font-semibold bg-transparent border-none text-right cursor-pointer"
         />
-      </div>
+      </label>
 
       <button
         type="button"
