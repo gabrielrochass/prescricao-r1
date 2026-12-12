@@ -158,98 +158,59 @@ export default function HojePage() {
         <p className="mt-1 text-xs text-muted">{longDate(today)}</p>
       </header>
 
+      {/* Daily focus card — meta + streak only */}
       <section className="panel p-4">
-        <div className="flex items-baseline justify-between">
-          <span className="text-[13px] font-semibold">Seu progresso</span>
-          <span className="mono text-xs text-muted">
-            {tracked} de {gradeTotal} aulas
-          </span>
-        </div>
-        <div className="mt-3 h-[5px] overflow-hidden rounded-full bg-line">
-          <i
-            className="block h-full rounded-full bg-trace"
-            style={{ width: `${gradeTotal ? Math.max(2, Math.round((tracked / gradeTotal) * 100)) : 2}%` }}
-          />
-        </div>
-        <div className="mt-3.5 grid grid-cols-4 gap-2">
-          <Stat value={String(registros)} label="registros" />
-          <Stat value={`${average}%`} label="acerto médio" />
-          <Stat value={`${onTrack}%`} label="em dia" accent={onTrack === 100} />
-          <div className="flex flex-col gap-0.5">
-            <span className="flex items-center gap-1">
-              <span className={`mono text-[19px] font-semibold tracking-[-0.03em] ${streak > 0 ? "text-trace" : ""}`}>
+        <div className="flex items-center justify-between">
+          <div className="flex-1">
+            <div className="flex items-baseline justify-between mb-1">
+              <span className="text-[13px] font-semibold">Questões hoje</span>
+              <span className={`mono text-xs font-semibold ${questionsToday >= dailyGoal ? "text-trace" : "text-muted"}`}>
+                {questionsToday} de {dailyGoal}
+              </span>
+            </div>
+            <div className="h-[5px] overflow-hidden rounded-full bg-line">
+              <i
+                className="block h-full rounded-full transition-all"
+                style={{
+                  width: `${dailyGoal ? Math.min(100, Math.round((questionsToday / dailyGoal) * 100)) : 0}%`,
+                  background: questionsToday >= dailyGoal ? "var(--trace)" : "var(--muted)",
+                }}
+              />
+            </div>
+          </div>
+          {/* Streak */}
+          <div className="flex flex-col items-center ml-4 min-w-[48px]">
+            <span className="flex items-center gap-0.5">
+              <span className={`mono text-[22px] font-semibold tracking-[-0.03em] ${streak > 0 ? "text-trace" : ""}`}>
                 {streak}
               </span>
               {streak > 0 && <Flame streak={streak} />}
             </span>
-            <span className="text-[11px] text-muted">sequência</span>
+            <span className="text-[10px] text-muted">dias</span>
           </div>
         </div>
 
-        {/* Daily goal */}
-        <div className="mt-3.5">
-          <div className="flex items-baseline justify-between mb-1">
-            <span className="text-[11px] font-semibold text-muted">Meta do dia</span>
-            <span className={`mono text-xs font-semibold ${questionsToday >= dailyGoal ? "text-trace" : "text-muted"}`}>
-              {questionsToday}/{dailyGoal}
-            </span>
-          </div>
-          <div className="h-[5px] overflow-hidden rounded-full bg-line">
-            <i
-              className="block h-full rounded-full transition-all"
-              style={{
-                width: `${dailyGoal ? Math.min(100, Math.round((questionsToday / dailyGoal) * 100)) : 0}%`,
-                background: questionsToday >= dailyGoal ? "var(--trace)" : "var(--muted)",
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Accuracy chart — last 7 days */}
+        {/* Mini accuracy bars — only if data exists */}
         {recentAccuracy.some((v) => v !== null) && (
-          <div className="mt-4">
-            <div className="flex items-baseline justify-between mb-1.5">
-              <span className="text-[11px] font-semibold text-muted">Acerto nos últimos 7 dias</span>
+          <div className="mt-3 pt-3 border-t border-line">
+            <div className="flex items-end gap-[3px] h-[24px]">
+              {recentAccuracy.map((val, i) => (
+                <div
+                  key={i}
+                  className="flex-1 rounded-sm"
+                  style={{
+                    height: val !== null ? `${Math.max(3, (val / 100) * 24)}px` : "2px",
+                    background: val !== null
+                      ? val >= 80 ? "var(--trace)" : val >= 60 ? "var(--hold)" : "var(--down)"
+                      : "var(--line)",
+                    opacity: val !== null ? 1 : 0.25,
+                  }}
+                />
+              ))}
             </div>
-            {/* Scale + bars */}
-            <div className="relative">
-              {/* Scale lines */}
-              <div className="absolute left-6 right-0 top-0 h-full flex flex-col justify-between pointer-events-none">
-                <div className="border-t border-line/40" />
-                <div className="border-t border-line/40" />
-                <div className="border-t border-line/40" />
-              </div>
-              {/* Scale labels */}
-              <div className="absolute left-0 top-0 h-full flex flex-col justify-between">
-                <span className="mono text-[9px] text-muted leading-none">100</span>
-                <span className="mono text-[9px] text-muted leading-none">50</span>
-                <span className="mono text-[9px] text-muted leading-none">0</span>
-              </div>
-              {/* Bars with % label above */}
-              <div className="ml-6 flex items-end gap-1 h-[48px]">
-                {recentAccuracy.map((val, i) => (
-                  <div key={i} className="flex-1 flex flex-col items-center">
-                    {val !== null && (
-                      <span className="mono text-[8px] font-semibold text-muted mb-0.5">{val}</span>
-                    )}
-                    <div
-                      className="w-full rounded-t-sm transition-all"
-                      style={{
-                        height: val !== null ? `${Math.max(4, (val / 100) * 38)}px` : "2px",
-                        background: val !== null
-                          ? val >= 80 ? "var(--trace)" : val >= 60 ? "var(--hold)" : "var(--down)"
-                          : "var(--line)",
-                        opacity: val !== null ? 1 : 0.3,
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-            {/* Weekday labels — always visible */}
-            <div className="ml-6 flex gap-1 mt-1">
+            <div className="flex gap-[3px] mt-0.5">
               {recentAccuracy.map((_, i) => (
-                <span key={i} className="flex-1 text-center text-[9px] text-muted">
+                <span key={i} className="flex-1 text-center text-[8px] text-muted">
                   {weekdayShort(shiftISO(today!, -(6 - i)))}
                 </span>
               ))}
@@ -305,7 +266,7 @@ export default function HojePage() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
             Minha semana
           </p>
-          <Link href="/calendario" className="text-xs font-semibold text-trace">ver mês</Link>
+          <Link href="/calendario" className="text-xs font-semibold text-trace">Ver mês</Link>
         </div>
         <div className="flex gap-1.5">
           {week.map((iso) => {

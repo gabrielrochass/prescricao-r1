@@ -87,15 +87,15 @@ export default function CalendarioPage() {
         </button>
       </div>
 
-      {/* Grid */}
-      <div>
-        <div className="grid grid-cols-7 mb-1">
+      {/* Calendar grid */}
+      <div className="panel p-3">
+        <div className="grid grid-cols-7 mb-2">
           {WEEKDAYS.map((d, i) => (
             <span key={i} className="text-center text-[10px] font-semibold text-muted py-1">{d}</span>
           ))}
         </div>
-        <div className="grid grid-cols-7 gap-[2px]">
-          {Array.from({ length: startPad }).map((_, i) => <div key={`p${i}`} className="h-11" />)}
+        <div className="grid grid-cols-7 gap-1">
+          {Array.from({ length: startPad }).map((_, i) => <div key={`p${i}`} className="h-12" />)}
           {days.map(d => {
             const iso = format(d, "yyyy-MM-dd")
             const count = byDate.get(iso)?.length ?? 0
@@ -107,42 +107,59 @@ export default function CalendarioPage() {
               <button
                 key={iso}
                 onClick={() => setSelectedDate(iso === selectedDate ? null : iso)}
-                className={`h-11 flex flex-col items-center justify-center rounded-lg transition-colors active:bg-line ${
-                  isSelected ? "bg-trace text-white" : ""
+                className={`h-12 flex flex-col items-center justify-center rounded-xl transition-colors active:scale-95 ${
+                  isSelected
+                    ? "bg-trace text-white shadow-sm"
+                    : isNow
+                      ? "bg-trace-soft"
+                      : count > 0
+                        ? "bg-surface"
+                        : ""
                 }`}
               >
-                <span className={`text-[13px] font-medium ${
-                  isNow && !isSelected ? "text-trace font-bold" : isSelected ? "text-white" : ""
+                <span className={`text-[13px] leading-none ${
+                  isSelected ? "font-bold text-white"
+                    : isNow ? "font-bold text-trace"
+                    : count > 0 ? "font-semibold" : "text-muted"
                 }`}>
                   {d.getDate()}
                 </span>
                 {count > 0 && (
-                  <div className="flex gap-0.5 mt-0.5">
-                    <span className={`h-1 w-1 rounded-full ${
-                      isSelected ? "bg-white/70" : hasOverdue ? "bg-hold" : "bg-trace"
-                    }`} />
-                    {count > 1 && <span className={`h-1 w-1 rounded-full ${isSelected ? "bg-white/50" : "bg-trace/50"}`} />}
-                    {count > 2 && <span className={`h-1 w-1 rounded-full ${isSelected ? "bg-white/30" : "bg-trace/30"}`} />}
-                  </div>
+                  <span className={`mono text-[9px] mt-0.5 font-semibold leading-none ${
+                    isSelected ? "text-white/80" : hasOverdue ? "text-hold" : "text-trace"
+                  }`}>
+                    {count}
+                  </span>
                 )}
               </button>
             )
           })}
+        </div>
+        {/* Legend */}
+        <div className="mt-3 pt-2 border-t border-line flex gap-4 justify-center text-[10px] text-muted">
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-trace" /> Revisão</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-hold" /> Atrasada</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-trace-soft" /> Hoje</span>
         </div>
       </div>
 
       {/* Selected day items */}
       {selectedDate && (
         <section>
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-            {dayMonth(selectedDate)}
-            <span className="mono ml-1.5 font-normal normal-case tracking-normal">
-              {selectedList.length} {plural(selectedList.length, "assunto", "assuntos")}
+          <div className="mb-2.5 flex items-baseline justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+              {dayMonth(selectedDate)}
+            </p>
+            <span className="text-xs text-muted">
+              {selectedList.length === 0
+                ? "Nenhuma revisão"
+                : `${selectedList.length} ${plural(selectedList.length, "assunto", "assuntos")}`
+              }
             </span>
-          </p>
+          </div>
 
           {selectedList.length === 0 ? (
-            <p className="panel p-4 text-[13px] text-muted">Nenhuma revisão neste dia.</p>
+            <p className="panel p-4 text-[13px] text-muted">Dia livre. Aproveite para adiantar um tema da grade.</p>
           ) : (
             <div className="panel overflow-hidden">
               {selectedList.map((s, i) => {
