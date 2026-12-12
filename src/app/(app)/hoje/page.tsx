@@ -5,7 +5,7 @@ import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import { BandTag } from "@/components/mr1/band-tag"
 import { stepName } from "@/components/mr1/timeline"
-import { getSubjects, getTrackedLessonIds, lastLogOf, statusOf } from "@/lib/db/subjects"
+import { getSubjects, getTrackedLessonIds, getDailyGoal, getQuestionsOnDate, lastLogOf, statusOf } from "@/lib/db/subjects"
 import { getGradeLessonCount, getNextSuggestions } from "@/lib/db/grade-lessons"
 import type { GradeLesson } from "@/lib/types"
 import { FALLBACK_NAME, getDisplayName, getRule } from "@/lib/db/rule"
@@ -41,6 +41,8 @@ export default function HojePage() {
   const [gradeTotal, setGradeTotal] = useState(0)
   const [day, setDay] = useState<string | null>(null)
   const [suggestions, setSuggestions] = useState<GradeLesson[]>([])
+  const [dailyGoal, setDailyGoal] = useState(30)
+  const [questionsToday, setQuestionsToday] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const clientToday = useToday()
@@ -59,6 +61,12 @@ export default function HojePage() {
         setRule(currentRule)
         setName(displayName)
         setGradeTotal(total)
+        // Fetch daily goal + today's questions
+        const [goal, qToday] = await Promise.all([
+          getDailyGoal(),
+          getQuestionsOnDate(new Date().toISOString().slice(0, 10)),
+        ])
+        if (active) { setDailyGoal(goal); setQuestionsToday(qToday) }
         const next = await getNextSuggestions(trackedIds, 3)
         if (active) setSuggestions(next)
         setLoading(false)
@@ -178,6 +186,25 @@ export default function HojePage() {
           </div>
         </div>
 
+        {/* Daily goal */}
+        <div className="mt-3.5">
+          <div className="flex items-baseline justify-between mb-1">
+            <span className="text-[11px] font-semibold text-muted">Meta do dia</span>
+            <span className={`mono text-xs font-semibold ${questionsToday >= dailyGoal ? "text-trace" : "text-muted"}`}>
+              {questionsToday}/{dailyGoal}
+            </span>
+          </div>
+          <div className="h-[5px] overflow-hidden rounded-full bg-line">
+            <i
+              className="block h-full rounded-full transition-all"
+              style={{
+                width: `${dailyGoal ? Math.min(100, Math.round((questionsToday / dailyGoal) * 100)) : 0}%`,
+                background: questionsToday >= dailyGoal ? "var(--trace)" : "var(--muted)",
+              }}
+            />
+          </div>
+        </div>
+
         {/* Accuracy chart — last 7 days */}
         {recentAccuracy.some((v) => v !== null) && (
           <div className="mt-4">
@@ -276,9 +303,9 @@ export default function HojePage() {
       <section>
         <div className="mb-2.5 flex items-baseline justify-between">
           <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-            Próximos sete dias
+            Minha semana
           </p>
-          <span className="text-xs text-muted">{plural(weekCount, "revisão", "revisões")}</span>
+          <Link href="/calendario" className="text-xs font-semibold text-trace">ver mês</Link>
         </div>
         <div className="flex gap-1.5">
           {week.map((iso) => {
@@ -303,6 +330,14 @@ export default function HojePage() {
               </button>
             )
           })}
+        </div>
+        {/* Week stats */}
+        <div className="mt-2.5 flex gap-2 text-[11px] text-muted">
+          <span>{week.reduce((s, iso) => s + onDate(iso).filter(s2 => s2.step === 0).length, 0)} temas novos</span>
+          <span>·</span>
+          <span>{week.reduce((s, iso) => s + onDate(iso).filter(s2 => s2.step > 0).length, 0)} revisões</span>
+          <span>·</span>
+          <span className="mono">{weekCount * rule.questions}q previstas</span>
         </div>
       </section>
 

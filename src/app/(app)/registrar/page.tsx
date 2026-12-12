@@ -66,6 +66,8 @@ function Registrar() {
 
   const [done, setDone] = useState(DEFAULT_RULE.questions)
   const [correct, setCorrect] = useState(Math.round(DEFAULT_RULE.questions * 0.75))
+  const [loggedOn, setLoggedOn] = useState("") // yyyy-MM-dd, empty = today
+  const [onlyWatched, setOnlyWatched] = useState(false) // "só assisti a aula"
 
   const [saved, setSaved] = useState<{ subject: Subject; result: RuleResult } | null>(null)
   const [sheet, setSheet] = useState<"rule" | "why" | "adjust" | null>(null)
@@ -85,6 +87,7 @@ function Registrar() {
         setSubjects(allSubjects)
         setDone(currentRule.questions)
         setCorrect(Math.round(currentRule.questions * 0.75))
+        setLoggedOn(todayISO())
 
         if (preset) {
           // Came from ?assunto=<subject_id>
@@ -155,8 +158,10 @@ function Registrar() {
       bigArea: area,
       source,
       gradeLessonId: subject?.grade_lesson_id ?? lesson?.id ?? null,
-      done,
-      correct,
+      done: onlyWatched ? 0 : done,
+      correct: onlyWatched ? 0 : correct,
+      loggedOn: loggedOn || undefined,
+      needsQuestions: onlyWatched,
     })
     setSaved(result)
   }
@@ -313,6 +318,33 @@ function Registrar() {
         <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
       </button>
 
+      {/* Date + "só assisti" */}
+      <div className="panel flex items-center justify-between px-4 py-3">
+        <span className="text-[13px] text-muted">Quando estudou?</span>
+        <input
+          type="date"
+          value={loggedOn}
+          max={todayISO()}
+          onChange={(e) => setLoggedOn(e.target.value)}
+          className="text-[13px] font-semibold bg-transparent border-none text-right cursor-pointer"
+        />
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setOnlyWatched(!onlyWatched)}
+        className={`panel flex w-full items-center gap-3 px-4 py-3 text-left ${onlyWatched ? "border-trace" : ""}`}
+      >
+        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${onlyWatched ? "border-trace bg-trace" : "border-line"}`}>
+          {onlyWatched && <Check className="h-3 w-3 text-white" />}
+        </span>
+        <span className="flex-1">
+          <span className="text-[13px] font-medium">Só assisti a aula</span>
+          <span className="block text-[11px] text-muted">Lembrete para fazer questões amanhã</span>
+        </span>
+      </button>
+
+      {!onlyWatched && (
       <div className="panel p-4">
         <div className="flex gap-3">
           <Dial
@@ -350,7 +382,9 @@ function Registrar() {
           ))}
         </div>
       </div>
+      )}
 
+      {!onlyWatched && (
       <div className="panel p-4">
         <p className="text-xs text-muted">Acerto nesta rodada</p>
         <div className="my-2 mb-4">
@@ -374,6 +408,14 @@ function Registrar() {
         </p>
         <Timeline level={rule.level} index={index} climbs={climbs} fromStep={subject ? step + 1 : 0} />
       </div>
+      )}
+
+      {onlyWatched && (
+        <div className="panel p-4 text-center">
+          <p className="text-[13px] text-muted">Sem questões desta vez.</p>
+          <p className="text-[11px] text-muted mt-1">A revisão volta amanhã com lembrete para fazer questões.</p>
+        </div>
+      )}
 
       <button
         type="button"

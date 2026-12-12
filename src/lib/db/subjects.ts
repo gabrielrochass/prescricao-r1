@@ -74,22 +74,31 @@ export async function saveStudy(params: {
   gradeLessonId: string | null
   done: number
   correct: number
+  loggedOn?: string // yyyy-MM-dd, defaults to today
+  needsQuestions?: boolean // true when registering lesson without questions
 }): Promise<SavedStudy> {
   const { rule, subjectId, done, correct } = params
+  const logDate = params.loggedOn ?? today()
   const existing = subjectId ? await getSubject(subjectId) : null
   const last = existing ? lastLogOf(existing) : null
 
   const result = applyRule({
     rule,
-    done,
+    done: done || 1, // avoid division by zero in engine
     correct,
     previousAccuracy: last ? last.accuracy : null,
     streak: existing?.streak ?? 0,
     shift: existing?.shift_levels ?? 0,
   })
 
+  // If no questions done, force 1-day interval as reminder
+  if (params.needsQuestions) {
+    result.intervalDays = 1
+    result.accuracy = 0
+  }
+
   const step = existing ? Math.min(existing.step + 1, 9) : 0
-  const nextDate = format(addDays(new Date(), result.intervalDays), 'yyyy-MM-dd')
+  const nextDate = format(addDays(new Date(logDate + 'T12:00:00'), result.intervalDays), 'yyyy-MM-dd')
 
   let subject: Subject
   if (existing) {
@@ -129,13 +138,14 @@ export async function saveStudy(params: {
   const { error: logError } = await getSupabase().from('study_logs').insert({
     user_id: DEFAULT_USER_ID,
     subject_id: subject.id,
-    logged_on: today(),
+    logged_on: logDate,
     questions_done: done,
     questions_correct: correct,
     accuracy: result.accuracy,
     step,
     interval_days: result.intervalDays,
     streak: result.streak,
+    needs_questions: params.needsQuestions ?? false,
   })
   if (logError) throw logError
 
@@ -203,7 +213,45 @@ export async function recalcAll(rule: Rule): Promise<void> {
 
 /** Exclui o assunto e todos os logs associados. */
 export async function deleteSubject(id: string): Promise<void> {
-  // Logs have CASCADE on subject_id, so deleting subject removes logs too
   const { error } = await getSupabase().from('subjects').delete().eq('id', id)
+  if (error) throw error
+}
+
+/** Move revisão para uma nova data. */
+export async function moveReviewDate(subjectId: string, newDate: string): Promise<void> {
+  const { error } = await getSupabase()
+    .from('subjects')
+    .update({ next_date: newDate, updated_at: new Date().toISOString() })
+    .eq('id', subjectId)
+  if (error) throw error
+}
+
+/** Total de questões feitas em um dia. */
+export async function getQuestionsOnDate(date: string): Promise<number> {
+  const { data, error } = await getSupabase()
+    .from('study_logs')
+    .select('questions_done')
+    .eq('user_id', DEFAULT_USER_ID)
+    .eq('logged_on', date)
+  if (error) throw error
+  return data.reduce((sum, row) => sum + (row.questions_done ?? 0), 0)
+}
+
+/** Meta diária do usuário. */
+export async function getDailyGoal(): Promise<number> {
+  const { data, error } = await getSupabase()
+    .from('users')
+    .select('daily_goal')
+    .eq('id', DEFAULT_USER_ID)
+    .single()
+  if (error) return 30
+  return data.daily_goal ?? 30
+}
+
+export async function setDailyGoal(goal: number): Promise<void> {
+  const { error } = await getSupabase()
+    .from('users')
+    .update({ daily_goal: goal })
+    .eq('id', DEFAULT_USER_ID)
   if (error) throw error
 }

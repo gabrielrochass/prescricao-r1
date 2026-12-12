@@ -2,11 +2,11 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { AlignLeft, Plus, BookOpen, Rows3, SlidersHorizontal } from "lucide-react"
+import { AlignLeft, Plus, Calendar, Rows3, SlidersHorizontal } from "lucide-react"
 
 const TABS = [
   { href: "/hoje", label: "Hoje", icon: AlignLeft },
-  { href: "/grade", label: "Grade", icon: BookOpen },
+  { href: "/calendario", label: "Mês", icon: Calendar },
   { href: "/registrar", label: "Registrar", icon: Plus, center: true },
   { href: "/assuntos", label: "Assuntos", icon: Rows3 },
   { href: "/regua", label: "Régua", icon: SlidersHorizontal },

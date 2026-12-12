@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { Check } from "lucide-react"
 import { BandTag } from "@/components/mr1/band-tag"
 import { getRule, setRuleLevel } from "@/lib/db/rule"
-import { recalcAll } from "@/lib/db/subjects"
+import { getDailyGoal, setDailyGoal, recalcAll } from "@/lib/db/subjects"
 import {
   LEVELS,
   STREAK_MAX,
@@ -24,10 +24,11 @@ export default function ReguaPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [goal, setGoal] = useState(30)
 
   useEffect(() => {
-    getRule()
-      .then((r) => { setRule(r); setLoading(false) })
+    Promise.all([getRule(), getDailyGoal()])
+      .then(([r, g]) => { setRule(r); setGoal(g); setLoading(false) })
       .catch((e: unknown) => { setError(errorMessage(e)); setLoading(false) })
   }, [])
 
@@ -142,6 +143,28 @@ export default function ReguaPage() {
               </button>
             )
           })}
+        </div>
+      </section>
+
+      {/* Daily goal */}
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+          Meta diária de questões
+        </p>
+        <p className="mt-1 mb-2.5 text-xs text-muted">Quantas questões por dia você quer manter.</p>
+        <div className="panel flex items-center justify-between px-4 py-3">
+          <span className="text-[13px]">Meta</span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={async () => { const n = Math.max(5, goal - 5); setGoal(n); await setDailyGoal(n) }}
+              className="h-8 w-8 rounded-lg border border-line flex items-center justify-center active:scale-95"
+            >−</button>
+            <span className="mono text-[15px] font-semibold w-8 text-center">{goal}</span>
+            <button
+              onClick={async () => { const n = Math.min(200, goal + 5); setGoal(n); await setDailyGoal(n) }}
+              className="h-8 w-8 rounded-lg border border-line flex items-center justify-center active:scale-95"
+            >+</button>
+          </div>
         </div>
       </section>
 
