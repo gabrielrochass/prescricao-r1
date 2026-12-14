@@ -8,7 +8,8 @@ import { Dial } from "@/components/mr1/dial"
 import { BandTag } from "@/components/mr1/band-tag"
 import { stepName } from "@/components/mr1/timeline"
 import { getSubjects, getTrackedLessonIds, getDailyGoal, setDailyGoal as saveDailyGoal, getQuestionsOnDate, lastLogOf, statusOf } from "@/lib/db/subjects"
-import { getGradeLessonCount, getNextSuggestions } from "@/lib/db/grade-lessons"
+import { getGradeLessons, getGradeLessonCount, getNextSuggestions } from "@/lib/db/grade-lessons"
+import { Search } from "lucide-react"
 import { getPlannedForDate, markPlannedDone, planStudy, type PlannedStudy } from "@/lib/db/planned-studies"
 import { CalendarPlus } from "lucide-react"
 import type { GradeLesson } from "@/lib/types"
@@ -49,9 +50,13 @@ export default function HojePage() {
   const [plannedToday, setPlannedToday] = useState<PlannedStudy[]>([])
   const [dailyGoal, setDailyGoal] = useState(30)
   const [editingGoal, setEditingGoal] = useState(false)
+  const [planSheet, setPlanSheet] = useState(false)
   const [planningLesson, setPlanningLesson] = useState<GradeLesson | null>(null)
   const [planDate, setPlanDate] = useState("")
+  const [planSearch, setPlanSearch] = useState("")
   const [planSaving, setPlanSaving] = useState(false)
+  const [allLessons, setAllLessons] = useState<GradeLesson[]>([])
+  const [trackedIds, setTrackedIds] = useState<string[]>([])
   const [questionsToday, setQuestionsToday] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -79,8 +84,8 @@ export default function HojePage() {
           getPlannedForDate(todayStr),
         ])
         if (active) { setDailyGoal(goal); setQuestionsToday(qToday); setPlannedToday(todayPlanned) }
-        const next = await getNextSuggestions(trackedIds, 3)
-        if (active) setSuggestions(next)
+        const [next, lessons] = await Promise.all([getNextSuggestions(trackedIds, 3), getGradeLessons()])
+        if (active) { setSuggestions(next); setAllLessons(lessons); setTrackedIds(trackedIds) }
         setLoading(false)
       })
       .catch((e: unknown) => {
@@ -345,20 +350,24 @@ export default function HojePage() {
         </section>
       )}
 
-      {/* Suggestions: next lessons from EMR grade */}
-      {suggestions.length > 0 && (
-        <section>
-          <div className="mb-2.5 flex items-baseline justify-between">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-              Sugestão de estudo
-            </p>
-            <Link href="/grade" className="text-xs font-semibold text-trace">
-              Ver grade
-            </Link>
-          </div>
+      {/* Suggestions + schedule button */}
+      <section>
+        <div className="mb-2.5 flex items-center justify-between">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+            Sugestão de estudo
+          </p>
+          <button
+            onClick={() => { setPlanningLesson(null); setPlanDate(""); setPlanSearch(""); setPlanSheet(true) }}
+            className="flex items-center gap-1 text-xs font-semibold text-trace active:scale-95"
+          >
+            <CalendarPlus className="h-3.5 w-3.5" />
+            Programar
+          </button>
+        </div>
+        {suggestions.length > 0 && (
           <div className="panel overflow-hidden">
             {suggestions.map((lesson, i) => (
-              <div key={lesson.id} className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? "hairline" : ""}`}>
+              <div key={lesson.id} className={`flex items-center px-4 py-3 ${i > 0 ? "hairline" : ""}`}>
                 <Link href={`/registrar?lesson=${lesson.id}`} className="flex items-center gap-3 flex-1 min-w-0">
                   <span className="mono w-5 text-right text-[11px] text-muted shrink-0">
                     {lesson.sort_order}
@@ -369,48 +378,95 @@ export default function HojePage() {
                   </div>
                 </Link>
                 <button
-                  onClick={() => { setPlanningLesson(lesson); setPlanDate("") }}
-                  className="shrink-0 flex items-center gap-1 text-[11px] text-trace font-medium active:scale-95 touch-target"
-                  title="Programar para outro dia"
+                  onClick={() => { setPlanningLesson(lesson); setPlanDate(""); setPlanSheet(true) }}
+                  className="shrink-0 p-2 text-trace active:scale-95"
                 >
                   <CalendarPlus className="h-4 w-4" />
                 </button>
               </div>
             ))}
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
-      {planningLesson && (
-        <BottomSheet title="Programar estudo" onClose={() => setPlanningLesson(null)}>
-          <div className="panel p-3 mb-4">
-            <p className="text-[14px] font-semibold">{planningLesson.name}</p>
-            <p className="text-[11px] text-muted mt-0.5">{planningLesson.big_area}</p>
-          </div>
-          <label className="panel flex items-center justify-between px-4 py-3 cursor-pointer">
-            <span className="text-[13px]">Data</span>
-            <input
-              type="date"
-              value={planDate}
-              min={todayISO()}
-              onChange={e => setPlanDate(e.target.value)}
-              className="text-[13px] font-semibold bg-transparent border-none text-right cursor-pointer"
-            />
-          </label>
-          <button
-            onClick={async () => {
-              if (!planDate) return
-              setPlanSaving(true)
-              await planStudy({ gradeLessonId: planningLesson.id, name: planningLesson.name, plannedDate: planDate })
-              setPlanningLesson(null)
-              setPlanDate("")
-              setPlanSaving(false)
-            }}
-            disabled={!planDate || planSaving}
-            className="mt-4 w-full rounded-xl bg-trace py-3 text-[15px] font-semibold text-white disabled:opacity-40 active:scale-[0.98]"
-          >
-            Programar
-          </button>
+      {planSheet && (
+        <BottomSheet title="Programar estudo" onClose={() => { setPlanSheet(false); setPlanningLesson(null) }}>
+          {/* Step 1: pick lesson (or already picked) */}
+          {planningLesson ? (
+            <div className="mb-4">
+              <button
+                onClick={() => setPlanningLesson(null)}
+                className="panel flex w-full items-center gap-3 p-3 text-left"
+              >
+                <div className="flex-1 min-w-0">
+                  <p className="text-[14px] font-semibold truncate">{planningLesson.name}</p>
+                  <p className="text-[11px] text-muted">{planningLesson.big_area}</p>
+                </div>
+                <span className="text-[11px] text-trace">Trocar</span>
+              </button>
+
+              <label className="panel flex items-center justify-between px-4 py-3 mt-2 cursor-pointer">
+                <span className="text-[13px]">Data</span>
+                <input
+                  type="date"
+                  value={planDate}
+                  min={todayISO()}
+                  onChange={e => setPlanDate(e.target.value)}
+                  className="text-[13px] font-semibold bg-transparent border-none text-right cursor-pointer"
+                />
+              </label>
+
+              <button
+                onClick={async () => {
+                  if (!planDate) return
+                  setPlanSaving(true)
+                  await planStudy({ gradeLessonId: planningLesson.id, name: planningLesson.name, plannedDate: planDate })
+                  setPlanSheet(false)
+                  setPlanningLesson(null)
+                  setPlanDate("")
+                  setPlanSaving(false)
+                }}
+                disabled={!planDate || planSaving}
+                className="mt-3 w-full rounded-xl bg-trace py-3 text-[15px] font-semibold text-white disabled:opacity-40 active:scale-[0.98]"
+              >
+                Programar
+              </button>
+            </div>
+          ) : (
+            <div>
+              <label className="panel flex items-center gap-2.5 px-3.5 py-2.5 mb-3">
+                <Search className="h-4 w-4 shrink-0 text-muted" />
+                <input
+                  value={planSearch}
+                  onChange={e => setPlanSearch(e.target.value)}
+                  placeholder="Buscar aula da grade"
+                  className="w-full bg-transparent text-sm outline-none placeholder:text-muted"
+                  autoFocus
+                />
+              </label>
+              <div className="max-h-[40vh] overflow-y-auto panel overflow-hidden">
+                {allLessons
+                  .filter(l => !planSearch || l.name.toLowerCase().includes(planSearch.toLowerCase()) || l.big_area.toLowerCase().includes(planSearch.toLowerCase()))
+                  .slice(0, 20)
+                  .map((lesson, i) => {
+                    const done = trackedIds.includes(lesson.id)
+                    return (
+                      <button
+                        key={lesson.id}
+                        onClick={() => { setPlanningLesson(lesson); setPlanSearch("") }}
+                        className={`flex w-full items-center gap-3 px-4 py-2.5 text-left ${i > 0 ? "hairline" : ""} ${done ? "opacity-40" : ""}`}
+                      >
+                        <span className="mono w-5 text-right text-[10px] text-muted shrink-0">{lesson.sort_order}</span>
+                        <div className="flex-1 min-w-0">
+                          <p className={`text-[13px] leading-tight truncate ${done ? "line-through" : ""}`}>{lesson.name}</p>
+                          <span className="text-[10px] text-muted">{lesson.big_area}</span>
+                        </div>
+                      </button>
+                    )
+                  })}
+              </div>
+            </div>
+          )}
         </BottomSheet>
       )}
 
