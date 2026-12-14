@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { ChevronDown, CheckCircle2 } from "lucide-react"
+import { ChevronDown, CheckCircle2, CalendarPlus } from "lucide-react"
+import { BottomSheet } from "@/components/mr1/bottom-sheet"
 import { getGradeLessons } from "@/lib/db/grade-lessons"
 import { getTrackedLessonIds } from "@/lib/db/subjects"
+import { planStudy, getPlannedStudies, type PlannedStudy } from "@/lib/db/planned-studies"
 import { LoadError, errorMessage } from "@/components/mr1/load-error"
+import { todayISO, dayMonth } from "@/lib/dates"
 import type { BigArea, Category, GradeLesson } from "@/lib/types"
 
 const CATEGORY_LABEL: Record<Category, string> = {
@@ -37,12 +40,17 @@ export default function GradePage() {
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter>("all")
   const [expanded, setExpanded] = useState<BigArea | null>(null)
+  const [planned, setPlanned] = useState<PlannedStudy[]>([])
+  const [planningLesson, setPlanningLesson] = useState<GradeLesson | null>(null)
+  const [planDate, setPlanDate] = useState("")
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    Promise.all([getGradeLessons(), getTrackedLessonIds()])
-      .then(([gl, ids]) => {
+    Promise.all([getGradeLessons(), getTrackedLessonIds(), getPlannedStudies()])
+      .then(([gl, ids, pl]) => {
         setLessons(gl)
         setTracked(new Set(ids))
+        setPlanned(pl)
         setLoading(false)
       })
       .catch((e: unknown) => {
@@ -50,6 +58,24 @@ export default function GradePage() {
         setLoading(false)
       })
   }, [])
+
+  const plannedLessonDates = useMemo(() => {
+    const map = new Map<string, string>() // lessonId → date
+    planned.forEach(p => { if (p.grade_lesson_id) map.set(p.grade_lesson_id, p.planned_date) })
+    return map
+  }, [planned])
+
+  async function handlePlan() {
+    if (!planningLesson || !planDate) return
+    setSaving(true)
+    try {
+      const p = await planStudy({ gradeLessonId: planningLesson.id, name: planningLesson.name, plannedDate: planDate })
+      setPlanned(prev => [...prev, p])
+      setPlanningLesson(null)
+      setPlanDate("")
+    } catch (e) { console.error(e) }
+    finally { setSaving(false) }
+  }
 
   const filtered = useMemo(
     () => (filter === "all" ? lessons : lessons.filter((l) => l.category === filter)),
@@ -160,10 +186,10 @@ export default function GradePage() {
                 {areaLessons.map((lesson, i) => {
                   const done = tracked.has(lesson.id)
                   const cat = CATEGORY_COLOR[lesson.category]
+                  const plannedDate = plannedLessonDates.get(lesson.id)
                   return (
-                    <Link
+                    <div
                       key={lesson.id}
-                      href={`/registrar?lesson=${lesson.id}`}
                       className={`flex items-center gap-3 px-4 py-3 ${
                         i > 0 ? "border-t border-line" : ""
                       } ${done ? "opacity-50" : ""}`}
@@ -171,20 +197,33 @@ export default function GradePage() {
                       <span className="mono w-5 text-right text-[11px] text-muted shrink-0">
                         {lesson.sort_order}
                       </span>
-                      <div className="flex-1 min-w-0">
+                      <Link href={`/registrar?lesson=${lesson.id}`} className="flex-1 min-w-0">
                         <p className={`text-[14px] leading-tight ${done ? "line-through text-muted" : ""}`}>
                           {lesson.name}
                         </p>
-                        <span className={`mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium ${cat.bg} ${cat.text}`}>
-                          {CATEGORY_LABEL[lesson.category]}
-                        </span>
-                      </div>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span className={`inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium ${cat.bg} ${cat.text}`}>
+                            {CATEGORY_LABEL[lesson.category]}
+                          </span>
+                          {plannedDate && (
+                            <span className="text-[10px] text-trace font-medium">
+                              {dayMonth(plannedDate)}
+                            </span>
+                          )}
+                        </div>
+                      </Link>
                       {done ? (
                         <CheckCircle2 className="h-4 w-4 text-trace shrink-0" />
                       ) : (
-                        <span className="text-[11px] text-muted shrink-0">registrar</span>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setPlanningLesson(lesson); setPlanDate("") }}
+                          className="shrink-0 flex items-center gap-1 text-[11px] text-trace font-medium active:scale-95"
+                        >
+                          <CalendarPlus className="h-3.5 w-3.5" />
+                          {plannedDate ? "Mover" : "Programar"}
+                        </button>
                       )}
-                    </Link>
+                    </div>
                   )
                 })}
               </div>
@@ -196,6 +235,39 @@ export default function GradePage() {
       <p className="text-center text-[11px] text-muted pb-4">
         {filtered.length} aulas na ordem de prioridade do EMR para ENAMED e SES-PE.
       </p>
+
+      {planningLesson && (
+        <BottomSheet
+          title="Programar estudo"
+          onClose={() => { setPlanningLesson(null); setPlanDate("") }}
+        >
+          <div className="panel p-4 mb-4">
+            <p className="text-[14px] font-semibold">{planningLesson.name}</p>
+            <p className="text-[11px] text-muted mt-0.5">{planningLesson.big_area}</p>
+          </div>
+
+          <p className="text-[13px] text-muted mb-3">Para quando você quer programar?</p>
+
+          <label className="panel flex items-center justify-between px-4 py-3 cursor-pointer">
+            <span className="text-[13px]">Data</span>
+            <input
+              type="date"
+              value={planDate}
+              min={todayISO()}
+              onChange={e => setPlanDate(e.target.value)}
+              className="text-[13px] font-semibold bg-transparent border-none text-right cursor-pointer"
+            />
+          </label>
+
+          <button
+            onClick={handlePlan}
+            disabled={!planDate || saving}
+            className="mt-4 w-full rounded-xl bg-trace py-3 text-[15px] font-semibold text-white disabled:opacity-40 active:scale-[0.98]"
+          >
+            {saving ? "Salvando..." : "Programar"}
+          </button>
+        </BottomSheet>
+      )}
     </div>
   )
 }

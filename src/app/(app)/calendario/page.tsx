@@ -10,6 +10,7 @@ import { ptBR } from "date-fns/locale"
 import { ChevronLeft, ChevronRight, CalendarClock } from "lucide-react"
 import { BandTag } from "@/components/mr1/band-tag"
 import { getSubjects, lastLogOf, moveReviewDate, statusOf } from "@/lib/db/subjects"
+import { getPlannedStudies, type PlannedStudy } from "@/lib/db/planned-studies"
 import { getRule } from "@/lib/db/rule"
 import { bandIndex, DEFAULT_RULE, type Rule } from "@/lib/engine/review-rule"
 import type { Subject } from "@/lib/types"
@@ -30,10 +31,12 @@ export default function CalendarioPage() {
   const [error, setError] = useState<string | null>(null)
   const today = useToday()
 
+  const [plannedStudies, setPlannedStudies] = useState<PlannedStudy[]>([])
+
   useEffect(() => {
     if (!viewMonth) setViewMonth(new Date())
-    Promise.all([getSubjects(), getRule()])
-      .then(([list, r]) => { setSubjects(list); setRule(r); setLoading(false) })
+    Promise.all([getSubjects(), getRule(), getPlannedStudies()])
+      .then(([list, r, ps]) => { setSubjects(list); setRule(r); setPlannedStudies(ps); setLoading(false) })
       .catch((e: unknown) => { setError(errorMessage(e)); setLoading(false) })
   }, [viewMonth])
 
@@ -47,6 +50,16 @@ export default function CalendarioPage() {
     return map
   }, [subjects])
 
+  const plannedByDate = useMemo(() => {
+    const map = new Map<string, PlannedStudy[]>()
+    plannedStudies.forEach(p => {
+      const list = map.get(p.planned_date) ?? []
+      list.push(p)
+      map.set(p.planned_date, list)
+    })
+    return map
+  }, [plannedStudies])
+
   if (error) return <LoadError message={error} />
   if (loading || !viewMonth || !today)
     return <p className="pt-8 text-center text-[13px] text-muted">Carregando…</p>
@@ -57,7 +70,9 @@ export default function CalendarioPage() {
   const startPad = getDay(monthStart) // 0=Sun
   const monthLabel = format(viewMonth, "MMMM yyyy", { locale: ptBR })
 
-  const selectedList = selectedDate ? (byDate.get(selectedDate) ?? []) : []
+  const selectedReviews = selectedDate ? (byDate.get(selectedDate) ?? []) : []
+  const selectedPlanned = selectedDate ? (plannedByDate.get(selectedDate) ?? []) : []
+  const selectedTotal = selectedReviews.length + selectedPlanned.length
 
   async function handleMove(subjectId: string) {
     if (!moveTarget) return
@@ -98,10 +113,13 @@ export default function CalendarioPage() {
           {Array.from({ length: startPad }).map((_, i) => <div key={`p${i}`} className="h-12" />)}
           {days.map(d => {
             const iso = format(d, "yyyy-MM-dd")
-            const count = byDate.get(iso)?.length ?? 0
+            const reviewCount = byDate.get(iso)?.length ?? 0
+            const plannedCount = plannedByDate.get(iso)?.length ?? 0
+            const count = reviewCount + plannedCount
             const isNow = isToday(d)
             const isSelected = selectedDate === iso
             const hasOverdue = (byDate.get(iso) ?? []).some(s => statusOf(s, today) === "espera")
+            const hasPlanned = plannedCount > 0
 
             return (
               <button
@@ -124,13 +142,19 @@ export default function CalendarioPage() {
                 }`}>
                   {d.getDate()}
                 </span>
-                {count > 0 ? (
-                  <span className={`mt-1 h-[5px] w-[5px] rounded-full ${
-                    isSelected ? "bg-white/80" : hasOverdue ? "bg-hold" : "bg-trace"
-                  }`} />
-                ) : (
-                  <span className="mt-1 h-[5px]" />
-                )}
+                <div className="flex gap-0.5 mt-1 h-[5px]">
+                  {reviewCount > 0 && (
+                    <span className={`h-[5px] w-[5px] rounded-full ${
+                      isSelected ? "bg-white/80" : hasOverdue ? "bg-hold" : "bg-trace"
+                    }`} />
+                  )}
+                  {hasPlanned && (
+                    <span className={`h-[5px] w-[5px] rounded-full ${
+                      isSelected ? "bg-white/60" : "bg-hold"
+                    }`} />
+                  )}
+                  {count === 0 && <span className="h-[5px]" />}
+                </div>
               </button>
             )
           })}
@@ -138,6 +162,7 @@ export default function CalendarioPage() {
         {/* Legend */}
         <div className="mt-3 pt-2 border-t border-line flex gap-4 justify-center text-[10px] text-muted">
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-trace" /> Revisão</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-hold" /> Programado</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-hold" /> Atrasada</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-trace-soft" /> Hoje</span>
         </div>
@@ -151,18 +176,37 @@ export default function CalendarioPage() {
               {dayMonth(selectedDate)}
             </p>
             <span className="text-xs text-muted">
-              {selectedList.length === 0
-                ? "Nenhuma revisão"
-                : `${selectedList.length} ${plural(selectedList.length, "assunto", "assuntos")}`
+              {selectedTotal === 0
+                ? "Dia livre"
+                : `${selectedTotal} ${plural(selectedTotal, "item", "itens")}`
               }
             </span>
           </div>
 
-          {selectedList.length === 0 ? (
+          {/* Planned studies for this day */}
+          {selectedPlanned.length > 0 && (
+            <div className="panel overflow-hidden mb-2">
+              {selectedPlanned.map((p, i) => (
+                <Link
+                  key={p.id}
+                  href={`/registrar${p.grade_lesson_id ? `?lesson=${p.grade_lesson_id}` : ""}`}
+                  className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? "hairline" : ""}`}
+                >
+                  <span className="h-2 w-2 rounded-full bg-hold shrink-0" />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[14px] font-semibold truncate">{p.name}</span>
+                    <span className="text-[11px] text-trace">Estudo programado</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+
+          {selectedReviews.length === 0 && selectedPlanned.length === 0 ? (
             <p className="panel p-4 text-[13px] text-muted">Dia livre. Aproveite para adiantar um tema da grade.</p>
           ) : (
             <div className="panel overflow-hidden">
-              {selectedList.map((s, i) => {
+              {selectedReviews.map((s, i) => {
                 const last = lastLogOf(s)
                 const isMoving = moving === s.id
                 return (

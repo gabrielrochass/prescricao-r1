@@ -9,6 +9,7 @@ import { BandTag } from "@/components/mr1/band-tag"
 import { stepName } from "@/components/mr1/timeline"
 import { getSubjects, getTrackedLessonIds, getDailyGoal, setDailyGoal as saveDailyGoal, getQuestionsOnDate, lastLogOf, statusOf } from "@/lib/db/subjects"
 import { getGradeLessonCount, getNextSuggestions } from "@/lib/db/grade-lessons"
+import { getPlannedForDate, markPlannedDone, type PlannedStudy } from "@/lib/db/planned-studies"
 import type { GradeLesson } from "@/lib/types"
 import { FALLBACK_NAME, getDisplayName, getRule } from "@/lib/db/rule"
 import { bandIndex, DEFAULT_RULE, type Rule } from "@/lib/engine/review-rule"
@@ -43,6 +44,7 @@ export default function HojePage() {
   const [gradeTotal, setGradeTotal] = useState(0)
   const [day, setDay] = useState<string | null>(null)
   const [suggestions, setSuggestions] = useState<GradeLesson[]>([])
+  const [plannedToday, setPlannedToday] = useState<PlannedStudy[]>([])
   const [dailyGoal, setDailyGoal] = useState(30)
   const [editingGoal, setEditingGoal] = useState(false)
   const [questionsToday, setQuestionsToday] = useState(0)
@@ -64,12 +66,14 @@ export default function HojePage() {
         setRule(currentRule)
         setName(displayName)
         setGradeTotal(total)
-        // Fetch daily goal + today's questions
-        const [goal, qToday] = await Promise.all([
+        // Fetch daily goal + today's questions + planned
+        const todayStr = new Date().toISOString().slice(0, 10)
+        const [goal, qToday, todayPlanned] = await Promise.all([
           getDailyGoal(),
-          getQuestionsOnDate(new Date().toISOString().slice(0, 10)),
+          getQuestionsOnDate(todayStr),
+          getPlannedForDate(todayStr),
         ])
-        if (active) { setDailyGoal(goal); setQuestionsToday(qToday) }
+        if (active) { setDailyGoal(goal); setQuestionsToday(qToday); setPlannedToday(todayPlanned) }
         const next = await getNextSuggestions(trackedIds, 3)
         if (active) setSuggestions(next)
         setLoading(false)
@@ -304,6 +308,37 @@ export default function HojePage() {
           })}
         </div>
       </section>
+
+      {/* Planned studies for today */}
+      {plannedToday.length > 0 && (
+        <section>
+          <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+            Programado para hoje
+          </p>
+          <div className="panel overflow-hidden">
+            {plannedToday.map((p, i) => (
+              <div key={p.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? "hairline" : ""}`}>
+                <Link
+                  href={`/registrar${p.grade_lesson_id ? `?lesson=${p.grade_lesson_id}` : ""}`}
+                  className="flex-1 min-w-0"
+                >
+                  <p className="text-[14px] font-semibold leading-tight">{p.name}</p>
+                  <span className="text-[11px] text-trace">Toque para registrar</span>
+                </Link>
+                <button
+                  onClick={async () => {
+                    await markPlannedDone(p.id)
+                    setPlannedToday(prev => prev.filter(x => x.id !== p.id))
+                  }}
+                  className="text-[11px] text-muted active:scale-95"
+                >
+                  Dispensar
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Suggestions: next lessons from EMR grade */}
       {suggestions.length > 0 && (
