@@ -98,7 +98,10 @@ export default function AssuntosPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold tracking-[-0.025em]">Assuntos</h1>
+      <div className="flex items-baseline justify-between">
+        <h1 className="text-xl font-semibold tracking-[-0.025em]">Assuntos</h1>
+        <Link href="/grade" className="text-xs font-semibold text-trace">Ver grade completa</Link>
+      </div>
 
       {/* Grade progress + stats */}
       <section className="panel p-4">

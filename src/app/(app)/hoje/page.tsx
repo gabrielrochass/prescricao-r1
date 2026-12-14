@@ -367,23 +367,30 @@ export default function HojePage() {
         {suggestions.length > 0 && (
           <div className="panel overflow-hidden">
             {suggestions.map((lesson, i) => (
-              <div key={lesson.id} className={`flex items-center px-4 py-3 ${i > 0 ? "hairline" : ""}`}>
-                <Link href={`/registrar?lesson=${lesson.id}`} className="flex items-center gap-3 flex-1 min-w-0">
-                  <span className="mono w-5 text-right text-[11px] text-muted shrink-0">
-                    {lesson.sort_order}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[14px] leading-tight">{lesson.name}</p>
-                    <span className="text-[11px] text-muted">{lesson.big_area}</span>
-                  </div>
-                </Link>
-                <button
-                  onClick={() => { setPlanningLesson(lesson); setPlanDate(""); setPlanSheet(true) }}
-                  className="shrink-0 p-2 text-trace active:scale-95"
+              <Link
+                key={lesson.id}
+                href={`/registrar?lesson=${lesson.id}`}
+                className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? "hairline" : ""}`}
+              >
+                <span className="mono w-5 text-right text-[11px] text-muted shrink-0">
+                  {lesson.sort_order}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[14px] leading-tight">{lesson.name}</p>
+                  <span className="text-[11px] text-muted">{lesson.big_area}</span>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                    lesson.category === "essential"
+                      ? "bg-down-soft text-down"
+                      : lesson.category === "important"
+                        ? "bg-hold-soft text-hold"
+                        : "bg-space-soft text-space"
+                  }`}
                 >
-                  <CalendarPlus className="h-4 w-4" />
-                </button>
-              </div>
+                  {lesson.category === "essential" ? "Essencial" : lesson.category === "important" ? "Importante" : "Complementar"}
+                </span>
+              </Link>
             ))}
           </div>
         )}
@@ -434,6 +441,7 @@ export default function HojePage() {
             </div>
           ) : (
             <div>
+              <p className="text-[13px] text-muted mb-3">Escolha a aula que quer programar.</p>
               <label className="panel flex items-center gap-2.5 px-3.5 py-2.5 mb-3">
                 <Search className="h-4 w-4 shrink-0 text-muted" />
                 <input
@@ -441,7 +449,6 @@ export default function HojePage() {
                   onChange={e => setPlanSearch(e.target.value)}
                   placeholder="Buscar aula da grade"
                   className="w-full bg-transparent text-sm outline-none placeholder:text-muted"
-                  autoFocus
                 />
               </label>
               <div className="max-h-[40vh] overflow-y-auto panel overflow-hidden">
@@ -459,7 +466,16 @@ export default function HojePage() {
                         <span className="mono w-5 text-right text-[10px] text-muted shrink-0">{lesson.sort_order}</span>
                         <div className="flex-1 min-w-0">
                           <p className={`text-[13px] leading-tight truncate ${done ? "line-through" : ""}`}>{lesson.name}</p>
-                          <span className="text-[10px] text-muted">{lesson.big_area}</span>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className="text-[10px] text-muted">{lesson.big_area}</span>
+                            <span className={`rounded-full px-1 py-0 text-[9px] font-medium ${
+                              lesson.category === "essential" ? "bg-down-soft text-down"
+                                : lesson.category === "important" ? "bg-hold-soft text-hold"
+                                : "bg-space-soft text-space"
+                            }`}>
+                              {lesson.category === "essential" ? "Essencial" : lesson.category === "important" ? "Importante" : "Compl."}
+                            </span>
+                          </div>
                         </div>
                       </button>
                     )
