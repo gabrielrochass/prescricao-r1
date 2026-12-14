@@ -9,7 +9,8 @@ import { BandTag } from "@/components/mr1/band-tag"
 import { stepName } from "@/components/mr1/timeline"
 import { getSubjects, getTrackedLessonIds, getDailyGoal, setDailyGoal as saveDailyGoal, getQuestionsOnDate, lastLogOf, statusOf } from "@/lib/db/subjects"
 import { getGradeLessonCount, getNextSuggestions } from "@/lib/db/grade-lessons"
-import { getPlannedForDate, markPlannedDone, type PlannedStudy } from "@/lib/db/planned-studies"
+import { getPlannedForDate, markPlannedDone, planStudy, type PlannedStudy } from "@/lib/db/planned-studies"
+import { CalendarPlus } from "lucide-react"
 import type { GradeLesson } from "@/lib/types"
 import { FALLBACK_NAME, getDisplayName, getRule } from "@/lib/db/rule"
 import { bandIndex, DEFAULT_RULE, type Rule } from "@/lib/engine/review-rule"
@@ -24,6 +25,7 @@ import {
   longDate,
   plural,
   shiftISO,
+  todayISO,
   weekdayShort,
 } from "@/lib/dates"
 
@@ -47,6 +49,9 @@ export default function HojePage() {
   const [plannedToday, setPlannedToday] = useState<PlannedStudy[]>([])
   const [dailyGoal, setDailyGoal] = useState(30)
   const [editingGoal, setEditingGoal] = useState(false)
+  const [planningLesson, setPlanningLesson] = useState<GradeLesson | null>(null)
+  const [planDate, setPlanDate] = useState("")
+  const [planSaving, setPlanSaving] = useState(false)
   const [questionsToday, setQuestionsToday] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -353,36 +358,60 @@ export default function HojePage() {
           </div>
           <div className="panel overflow-hidden">
             {suggestions.map((lesson, i) => (
-              <Link
-                key={lesson.id}
-                href={`/registrar?lesson=${lesson.id}`}
-                className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? "hairline" : ""}`}
-              >
-                <span className="mono w-5 text-right text-[11px] text-muted shrink-0">
-                  {lesson.sort_order}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[14px] leading-tight">{lesson.name}</p>
-                  <span className="text-[11px] text-muted">{lesson.big_area}</span>
-                </div>
-                <span
-                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
-                    lesson.category === "essential"
-                      ? "bg-down-soft text-down"
-                      : lesson.category === "important"
-                        ? "bg-hold-soft text-hold"
-                        : "bg-space-soft text-space"
-                  }`}
+              <div key={lesson.id} className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? "hairline" : ""}`}>
+                <Link href={`/registrar?lesson=${lesson.id}`} className="flex items-center gap-3 flex-1 min-w-0">
+                  <span className="mono w-5 text-right text-[11px] text-muted shrink-0">
+                    {lesson.sort_order}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[14px] leading-tight">{lesson.name}</p>
+                    <span className="text-[11px] text-muted">{lesson.big_area}</span>
+                  </div>
+                </Link>
+                <button
+                  onClick={() => { setPlanningLesson(lesson); setPlanDate("") }}
+                  className="shrink-0 flex items-center gap-1 text-[11px] text-trace font-medium active:scale-95 touch-target"
+                  title="Programar para outro dia"
                 >
-                  {lesson.category === "essential" ? "Essencial" : lesson.category === "important" ? "Importante" : "Complementar"}
-                </span>
-              </Link>
+                  <CalendarPlus className="h-4 w-4" />
+                </button>
+              </div>
             ))}
           </div>
-          <p className="mt-2 px-1 text-[11px] text-muted">
-            Na ordem de prioridade do EMR para ENAMED e SES-PE.
-          </p>
         </section>
+      )}
+
+      {planningLesson && (
+        <BottomSheet title="Programar estudo" onClose={() => setPlanningLesson(null)}>
+          <div className="panel p-3 mb-4">
+            <p className="text-[14px] font-semibold">{planningLesson.name}</p>
+            <p className="text-[11px] text-muted mt-0.5">{planningLesson.big_area}</p>
+          </div>
+          <label className="panel flex items-center justify-between px-4 py-3 cursor-pointer">
+            <span className="text-[13px]">Data</span>
+            <input
+              type="date"
+              value={planDate}
+              min={todayISO()}
+              onChange={e => setPlanDate(e.target.value)}
+              className="text-[13px] font-semibold bg-transparent border-none text-right cursor-pointer"
+            />
+          </label>
+          <button
+            onClick={async () => {
+              if (!planDate) return
+              setPlanSaving(true)
+              await planStudy({ gradeLessonId: planningLesson.id, name: planningLesson.name, plannedDate: planDate })
+              setPlanningLesson(null)
+              setPlanDate("")
+              setPlanSaving(false)
+            }}
+            disabled={!planDate || planSaving}
+            className="mt-4 w-full rounded-xl bg-trace py-3 text-[15px] font-semibold text-white disabled:opacity-40 active:scale-[0.98]"
+          >
+            Programar
+          </button>
+        </BottomSheet>
       )}
 
       {editingGoal && (
