@@ -3,12 +3,12 @@
 import { Suspense, useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, MoreHorizontal, Trash2, CalendarClock } from "lucide-react"
 import { BandTag } from "@/components/mr1/band-tag"
 import { Gauge } from "@/components/mr1/gauge"
 import { Spark } from "@/components/mr1/spark"
 import { getRule } from "@/lib/db/rule"
-import { clearShift, deleteSubject, getSubject, lastLogOf } from "@/lib/db/subjects"
+import { clearShift, deleteLog, deleteSubject, getSubject, lastLogOf, updateLogDate } from "@/lib/db/subjects"
 import {
   bandIndex,
   bandRange,
@@ -42,6 +42,8 @@ function Assunto() {
   const [rule, setRule] = useState<Rule>(DEFAULT_RULE)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [editingLog, setEditingLog] = useState<string | null>(null) // log id being edited
+  const [editDate, setEditDate] = useState("")
 
   useEffect(() => {
     let active = true
@@ -178,26 +180,64 @@ function Assunto() {
           </p>
           <div className="panel overflow-hidden">
             {[...logs].reverse().map((log, i) => {
-              const outcome = outcomeOf(
-                level,
-                log.interval_days,
-                null,
-                log.accuracy,
-              )
+              const outcome = outcomeOf(level, log.interval_days, null, log.accuracy)
+              const isEditing = editingLog === log.id
               return (
-                <div
-                  key={log.id}
-                  className={`flex items-center gap-3 px-4 py-3.5 ${i ? "hairline" : ""}`}
-                >
-                  <span className="flex-1">
-                    <span className="mono block text-sm font-semibold">{log.accuracy}%</span>
-                    <span className="text-xs text-muted">
-                      {log.questions_correct} de {log.questions_done}, {dayMonth(log.logged_on)}
+                <div key={log.id} className={`px-4 py-3.5 ${i ? "hairline" : ""}`}>
+                  <div className="flex items-center gap-3">
+                    <span className="flex-1">
+                      <span className="mono block text-sm font-semibold">{log.accuracy}%</span>
+                      <span className="text-xs text-muted">
+                        {log.questions_correct} de {log.questions_done}, {dayMonth(log.logged_on)}
+                      </span>
                     </span>
-                  </span>
-                  <BandTag index={bandIndex(level, log.accuracy)}>
-                    {outcome === "up" ? "espaçou" : outcome === "keep" ? "manteve" : "aproximou"}
-                  </BandTag>
+                    <BandTag index={bandIndex(level, log.accuracy)}>
+                      {outcome === "up" ? "espaçou" : outcome === "keep" ? "manteve" : "aproximou"}
+                    </BandTag>
+                    <button
+                      onClick={() => { setEditingLog(isEditing ? null : log.id); setEditDate(log.logged_on) }}
+                      className="p-1 text-muted active:scale-95"
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </button>
+                  </div>
+                  {isEditing && (
+                    <div className="mt-2 flex items-center gap-2">
+                      <label className="flex-1 flex items-center gap-2 rounded-lg border border-line px-2 py-1.5 cursor-pointer">
+                        <CalendarClock className="h-3.5 w-3.5 text-muted" />
+                        <input
+                          type="date"
+                          value={editDate}
+                          onChange={e => setEditDate(e.target.value)}
+                          className="text-[12px] bg-transparent border-none flex-1"
+                        />
+                      </label>
+                      <button
+                        onClick={async () => {
+                          if (!subject || !editDate) return
+                          const updated = await updateLogDate(log.id, editDate, subject.id, rule)
+                          if (updated) setSubject(updated)
+                          setEditingLog(null)
+                        }}
+                        className="text-[11px] font-semibold text-trace active:scale-95 px-2 py-1.5"
+                      >
+                        Salvar
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (!subject) return
+                          if (!confirm("Excluir este registro?")) return
+                          const updated = await deleteLog(log.id, subject.id, rule)
+                          if (updated) setSubject(updated)
+                          else router.push("/assuntos")
+                          setEditingLog(null)
+                        }}
+                        className="p-1.5 text-down active:scale-95"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               )
             })}

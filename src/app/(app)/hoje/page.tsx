@@ -98,6 +98,13 @@ export default function HojePage() {
     }
   }, [fetchAll])
 
+  // Refetch planned studies when selected day changes
+  useEffect(() => {
+    if (!clientToday) return
+    const targetDate = day ?? clientToday
+    getPlannedForDate(targetDate).then(setPlannedToday).catch(() => {})
+  }, [day, clientToday])
+
   const today = clientToday
 
   const onTime = useMemo(
@@ -197,6 +204,11 @@ export default function HojePage() {
                 }}
               />
             </div>
+            {questionsToday >= dailyGoal && dailyGoal > 0 && (
+              <span className="animate-rise mt-1.5 inline-block rounded-full bg-trace-soft px-2 py-0.5 text-[10px] font-semibold text-trace">
+                Meta batida!
+              </span>
+            )}
           </div>
           {/* Streak */}
           <div className="flex flex-col items-center ml-4 min-w-[48px]">
@@ -266,7 +278,7 @@ export default function HojePage() {
         ) : (
           <div className="panel overflow-hidden">
             {selectedList.map((s, i) => (
-              <SubjectRow key={s.id} subject={s} rule={rule} divider={i > 0} />
+              <SubjectRow key={s.id} subject={s} rule={rule} divider={i > 0} today={today} />
             ))}
           </div>
         )}
@@ -280,7 +292,7 @@ export default function HojePage() {
           </p>
           <div className="panel overflow-hidden">
             {waiting.map((s, i) => (
-              <SubjectRow key={s.id} subject={s} rule={rule} divider={i > 0} />
+              <SubjectRow key={s.id} subject={s} rule={rule} divider={i > 0} today={today} />
             ))}
           </div>
         </section>
@@ -323,7 +335,7 @@ export default function HojePage() {
       {plannedToday.length > 0 && (
         <section>
           <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-            Programado para hoje
+            {day ? `Programado para ${weekdayShort(day)}, ${dayMonth(day)}` : "Programado para hoje"}
           </p>
           <div className="panel overflow-hidden">
             {plannedToday.map((p, i) => (
@@ -568,24 +580,34 @@ function Flame({ streak }: { streak: number }) {
   )
 }
 
-function SubjectRow({ subject, rule, divider }: { subject: Subject; rule: Rule; divider: boolean }) {
+function SubjectRow({ subject, rule, divider, today }: { subject: Subject; rule: Rule; divider: boolean; today: string }) {
   const last = lastLogOf(subject)
   const days = daysUntil(subject.next_date)
+  const doneToday = (subject.logs ?? []).some(l => l.logged_on === today)
   return (
     <Link
-      href={`/assuntos/${subject.id}`}
-      className={`flex items-center gap-3 px-4 py-3.5 ${divider ? "hairline" : ""}`}
+      href={doneToday ? `/assuntos/${subject.id}` : `/registrar?assunto=${subject.id}`}
+      className={`flex items-center gap-3 px-4 py-3.5 ${divider ? "hairline" : ""} ${doneToday ? "opacity-50" : ""}`}
     >
+      {doneToday && (
+        <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-trace">
+          <circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M6 10.5l2.5 2.5 5.5-5.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold tracking-[-0.015em]">
+        <span className={`block truncate text-[15px] font-semibold tracking-[-0.015em] ${doneToday ? "line-through" : ""}`}>
           {subject.name}
         </span>
         <span className="mt-0.5 block truncate text-xs text-muted">
-          {[
-            stepName(subject.step),
-            days < 0 ? "em espera" : `volta ${dayMonth(subject.next_date)}`,
-            `${rule.questions} questões`,
-          ].join(", ")}
+          {doneToday
+            ? "Feito hoje"
+            : [
+                stepName(subject.step),
+                days < 0 ? "em espera" : `volta ${dayMonth(subject.next_date)}`,
+                `${rule.questions} questões`,
+              ].join(", ")
+          }
         </span>
       </span>
       {last && <BandTag index={bandIndex(rule.level, last.accuracy)}>{last.accuracy}%</BandTag>}

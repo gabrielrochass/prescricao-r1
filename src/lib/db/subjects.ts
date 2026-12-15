@@ -255,3 +255,54 @@ export async function setDailyGoal(goal: number): Promise<void> {
     .eq('id', DEFAULT_USER_ID)
   if (error) throw error
 }
+
+/** Excluir um log específico e recalcular subject pelo último log restante. */
+export async function deleteLog(logId: string, subjectId: string, rule: Rule): Promise<Subject | null> {
+  const { error } = await getSupabase().from('study_logs').delete().eq('id', logId)
+  if (error) throw error
+
+  const subject = await getSubject(subjectId)
+  if (!subject) return null
+
+  const last = lastLogOf(subject)
+  if (last) {
+    const streak = streakFrom(rule.level, (subject.logs ?? []).map(l => l.accuracy))
+    const days = intervalDays(rule.level, last.accuracy, subject.shift_levels, streak)
+    const nextDate = format(addDays(new Date(last.logged_on + 'T00:00:00'), days), 'yyyy-MM-dd')
+    await getSupabase().from('subjects').update({
+      step: Math.max(0, (subject.logs?.length ?? 1) - 1),
+      streak,
+      next_date: nextDate,
+      updated_at: new Date().toISOString(),
+    }).eq('id', subjectId)
+  } else {
+    // No logs left — delete subject
+    await getSupabase().from('subjects').delete().eq('id', subjectId)
+    return null
+  }
+
+  return getSubject(subjectId)
+}
+
+/** Editar data de um log e recalcular subject. */
+export async function updateLogDate(logId: string, newDate: string, subjectId: string, rule: Rule): Promise<Subject | null> {
+  const { error } = await getSupabase().from('study_logs').update({ logged_on: newDate }).eq('id', logId)
+  if (error) throw error
+
+  const subject = await getSubject(subjectId)
+  if (!subject) return null
+
+  const last = lastLogOf(subject)
+  if (last) {
+    const streak = streakFrom(rule.level, (subject.logs ?? []).map(l => l.accuracy))
+    const days = intervalDays(rule.level, last.accuracy, subject.shift_levels, streak)
+    const nextDate = format(addDays(new Date(last.logged_on + 'T00:00:00'), days), 'yyyy-MM-dd')
+    await getSupabase().from('subjects').update({
+      next_date: nextDate,
+      streak,
+      updated_at: new Date().toISOString(),
+    }).eq('id', subjectId)
+  }
+
+  return getSubject(subjectId)
+}
