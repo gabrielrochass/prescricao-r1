@@ -2,13 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { ChevronRight } from "lucide-react"
+import { CalendarClock, ChevronRight } from "lucide-react"
 import { BottomSheet } from "@/components/mr1/bottom-sheet"
 import { Dial } from "@/components/mr1/dial"
 import { BandTag } from "@/components/mr1/band-tag"
-import { stepName } from "@/components/mr1/timeline"
-import { getSubjects, getTrackedLessonIds, getDailyGoal, setDailyGoal as saveDailyGoal, getQuestionsOnDate, lastLogOf, statusOf } from "@/lib/db/subjects"
-import { getGradeLessons, getGradeLessonCount, getNextSuggestions } from "@/lib/db/grade-lessons"
+import { getSubjects, getTrackedLessonIds, getDailyGoal, setDailyGoal as saveDailyGoal, getQuestionsOnDate, lastLogOf, moveReviewDate, statusOf } from "@/lib/db/subjects"
+import { getGradeLessons, getNextSuggestions } from "@/lib/db/grade-lessons"
 import { Search } from "lucide-react"
 import { getPlannedStudies, markPlannedDone, planStudy, type PlannedStudy } from "@/lib/db/planned-studies"
 import { CalendarPlus } from "lucide-react"
@@ -21,10 +20,8 @@ import { useToday } from "@/lib/use-today"
 import {
   dayMonth,
   dayNumber,
-  daysUntil,
   fromISO,
   longDate,
-  plural,
   shiftISO,
   todayISO,
   weekdayShort,
@@ -44,7 +41,6 @@ export default function HojePage() {
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [rule, setRule] = useState<Rule>(DEFAULT_RULE)
   const [name, setName] = useState(FALLBACK_NAME)
-  const [gradeTotal, setGradeTotal] = useState(0)
   const [day, setDay] = useState<string | null>(null)
   const [suggestions, setSuggestions] = useState<GradeLesson[]>([])
   const [allPlanned, setAllPlanned] = useState<PlannedStudy[]>([])
@@ -58,24 +54,24 @@ export default function HojePage() {
   const [allLessons, setAllLessons] = useState<GradeLesson[]>([])
   const [trackedIds, setTrackedIds] = useState<string[]>([])
   const [questionsToday, setQuestionsToday] = useState(0)
+  const [showQBreakdown, setShowQBreakdown] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const clientToday = useToday()
 
   const fetchAll = useCallback(
-    () => Promise.all([getSubjects(), getRule(), getDisplayName(), getGradeLessonCount(), getTrackedLessonIds()]),
+    () => Promise.all([getSubjects(), getRule(), getDisplayName(), getTrackedLessonIds()]),
     [],
   )
 
   useEffect(() => {
     let active = true
     fetchAll()
-      .then(async ([list, currentRule, displayName, total, trackedIds]) => {
+      .then(async ([list, currentRule, displayName, trackedIds]) => {
         if (!active) return
         setSubjects(list)
         setRule(currentRule)
         setName(displayName)
-        setGradeTotal(total)
         // Fetch daily goal + today's questions + all planned studies
         const todayStr = todayISO()
         const [goal, qToday, planned] = await Promise.all([
@@ -105,15 +101,6 @@ export default function HojePage() {
     [allPlanned],
   )
 
-  const onTime = useMemo(
-    () => (today ? subjects.filter((s) => statusOf(s, today) === "hoje") : []),
-    [subjects, today],
-  )
-  const waiting = useMemo(
-    () => (today ? subjects.filter((s) => statusOf(s, today) === "espera") : []),
-    [subjects, today],
-  )
-
   const week = useMemo(
     () => (today ? Array.from({ length: 7 }, (_, i) => shiftISO(today, i)) : []),
     [today],
@@ -122,21 +109,6 @@ export default function HojePage() {
     (iso: string) => subjects.filter((s) => s.next_date === iso),
     [subjects],
   )
-  const weekCount = useMemo(
-    () => week.reduce((sum, iso) => sum + onDate(iso).length + plannedOnDate(iso).length, 0),
-    [week, onDate, plannedOnDate],
-  )
-
-  const tracked = subjects.filter((s) => s.source === "grade").length
-  const registros = subjects.reduce((sum, s) => sum + (s.logs?.length ?? 0), 0)
-  const accuracies = subjects.flatMap((s) => (s.logs ?? []).map((l) => l.accuracy))
-  const average = accuracies.length
-    ? Math.round(accuracies.reduce((a, b) => a + b, 0) / accuracies.length)
-    : 0
-  const onTrack = subjects.length
-    ? Math.round(((subjects.length - waiting.length) / subjects.length) * 100)
-    : 100
-
   // Streak: consecutive days with at least one log (counting backwards from today)
   const streak = useMemo(() => {
     if (!today) return 0
@@ -163,6 +135,30 @@ export default function HojePage() {
     })
   }, [subjects, today])
 
+  const questionBreakdown = useMemo(() => {
+    if (!today) return []
+    return subjects
+      .map((s) => {
+        const todayLogs = (s.logs ?? []).filter((l) => l.logged_on === today)
+        const total = todayLogs.reduce((sum, l) => sum + l.questions_done, 0)
+        return { name: s.name, total }
+      })
+      .filter((x) => x.total > 0)
+      .sort((a, b) => b.total - a.total)
+  }, [subjects, today])
+
+  const weekReviews = useMemo(() => {
+    if (!today) return []
+    const weekEnd = shiftISO(today, 6)
+    return subjects
+      .filter((s) => statusOf(s, today) === "espera" || (s.next_date >= today && s.next_date <= weekEnd))
+      .sort((a, b) => {
+        const aOv = statusOf(a, today) === "espera" ? 0 : 1
+        const bOv = statusOf(b, today) === "espera" ? 0 : 1
+        if (aOv !== bOv) return aOv - bOv
+        return a.next_date.localeCompare(b.next_date)
+      })
+  }, [subjects, today])
 
   if (error) return <LoadError message={error} />
   if (loading || !today)
@@ -170,7 +166,6 @@ export default function HojePage() {
 
   const greeting = GREETINGS[fromISO(today).getDate() % GREETINGS.length]
   const selected = day ?? today
-  const selectedList = day ? onDate(day) : onTime
   const selectedPlanned = plannedOnDate(selected)
 
   return (
@@ -188,7 +183,7 @@ export default function HojePage() {
             <div className="flex items-baseline justify-between mb-1">
               <span className="text-[13px] font-semibold">Questões hoje</span>
               <button
-                onClick={() => setEditingGoal(true)}
+                onClick={() => setShowQBreakdown((v) => !v)}
                 className={`mono text-xs font-semibold active:opacity-70 ${questionsToday >= dailyGoal ? "text-trace" : "text-muted"}`}
               >
                 {questionsToday} de {dailyGoal}
@@ -207,6 +202,26 @@ export default function HojePage() {
               <span className="animate-rise mt-1.5 inline-block rounded-full bg-trace-soft px-2 py-0.5 text-[10px] font-semibold text-trace">
                 Meta batida!
               </span>
+            )}
+            {showQBreakdown && (
+              <div className="mt-2 pt-2 border-t border-line">
+                {questionBreakdown.length === 0 ? (
+                  <p className="text-[11px] text-muted">Nenhuma questão registrada hoje.</p>
+                ) : (
+                  questionBreakdown.map((item) => (
+                    <div key={item.name} className="flex justify-between py-1">
+                      <span className="text-[12px] truncate flex-1 mr-2">{item.name}</span>
+                      <span className="mono text-[12px] font-semibold text-muted shrink-0">{item.total}q</span>
+                    </div>
+                  ))
+                )}
+                <button
+                  onClick={() => setEditingGoal(true)}
+                  className="mt-2 text-[11px] font-semibold text-trace"
+                >
+                  Editar meta
+                </button>
+              </div>
             )}
           </div>
           {/* Streak */}
@@ -255,55 +270,42 @@ export default function HojePage() {
         )}
       </section>
 
-      {/* Unified day section: reviews + planned studies for selected day */}
-      <section id="dia">
+      {/* Week reviews — persistent to-do list */}
+      <section>
         <div className="mb-2.5 flex items-baseline justify-between">
           <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-            {day ? `${weekdayShort(day)}, ${dayMonth(day)}` : "Hoje"}
+            Revisões da semana
             <span className="mono ml-1.5 font-normal normal-case tracking-normal">
-              {selectedList.length + selectedPlanned.length}
+              {weekReviews.length}
             </span>
           </p>
-          {day && (
-            <button type="button" className="text-xs font-semibold text-trace" onClick={() => setDay(null)}>
-              Voltar para hoje
-            </button>
-          )}
         </div>
 
-        {selectedList.length === 0 && selectedPlanned.length === 0 ? (
-          <p className="panel p-4 text-[13px] text-muted">
-            Nada marcado para {selected === today ? "hoje" : "este dia"}.
-          </p>
+        {weekReviews.length === 0 ? (
+          <p className="panel p-4 text-[13px] text-muted">Nenhuma revisão marcada para esta semana.</p>
         ) : (
-          <div className="panel overflow-hidden">
-            {/* Planned studies */}
-            {selectedPlanned.map((p, i) => (
-              <div key={p.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 || selectedList.length > 0 ? "" : ""}`}>
-                <span className="h-2 w-2 rounded-full bg-hold shrink-0" />
-                <Link
-                  href={`/registrar${p.grade_lesson_id ? `?lesson=${p.grade_lesson_id}` : ""}`}
-                  className="flex-1 min-w-0"
-                >
-                  <span className="block text-[14px] font-semibold truncate">{p.name}</span>
-                  <span className="text-[11px] text-hold">Estudo programado</span>
-                </Link>
-                <button
-                  onClick={async () => {
-                    await markPlannedDone(p.id)
-                    setAllPlanned(prev => prev.filter(x => x.id !== p.id))
+          <>
+            {weekReviews.every((s) => (s.logs ?? []).some((l) => l.logged_on === today)) && (
+              <p className="mb-2 rounded-xl bg-trace-soft px-4 py-2.5 text-[13px] font-semibold text-trace">
+                Nada pendente
+              </p>
+            )}
+            <div className="panel overflow-hidden">
+              {weekReviews.map((s, i) => (
+                <WeekReviewRow
+                  key={s.id}
+                  subject={s}
+                  rule={rule}
+                  divider={i > 0}
+                  today={today}
+                  onPostpone={async (id, newDate) => {
+                    await moveReviewDate(id, newDate)
+                    setSubjects((prev) => prev.map((x) => (x.id === id ? { ...x, next_date: newDate } : x)))
                   }}
-                  className="text-[11px] text-muted active:scale-95"
-                >
-                  Feito
-                </button>
-              </div>
-            ))}
-            {/* Reviews */}
-            {selectedList.map((s, i) => (
-              <SubjectRow key={s.id} subject={s} rule={rule} divider={i > 0 || selectedPlanned.length > 0} today={today} />
-            ))}
-          </div>
+                />
+              ))}
+            </div>
+          </>
         )}
       </section>
 
@@ -342,6 +344,47 @@ export default function HojePage() {
         </div>
       </section>
 
+      {/* Planned studies for selected day */}
+      {selectedPlanned.length > 0 && (
+        <section>
+          <div className="mb-2.5 flex items-baseline justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+              {day ? `Programado ${weekdayShort(day)}, ${dayMonth(day)}` : "Programado para hoje"}
+              <span className="mono ml-1.5 font-normal normal-case tracking-normal">
+                {selectedPlanned.length}
+              </span>
+            </p>
+            {day && (
+              <button type="button" className="text-xs font-semibold text-trace" onClick={() => setDay(null)}>
+                Voltar para hoje
+              </button>
+            )}
+          </div>
+          <div className="panel overflow-hidden">
+            {selectedPlanned.map((p, i) => (
+              <div key={p.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? "hairline" : ""}`}>
+                <span className="h-2 w-2 rounded-full bg-hold shrink-0" />
+                <Link
+                  href={`/registrar${p.grade_lesson_id ? `?lesson=${p.grade_lesson_id}` : ""}`}
+                  className="flex-1 min-w-0"
+                >
+                  <span className="block text-[14px] font-semibold truncate">{p.name}</span>
+                  <span className="text-[11px] text-hold">Estudo programado</span>
+                </Link>
+                <button
+                  onClick={async () => {
+                    await markPlannedDone(p.id)
+                    setAllPlanned((prev) => prev.filter((x) => x.id !== p.id))
+                  }}
+                  className="text-[11px] text-muted active:scale-95"
+                >
+                  Feito
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Suggestions + schedule button */}
       <section>
@@ -501,19 +544,6 @@ export default function HojePage() {
   )
 }
 
-function Stat({ value, label, accent }: { value: string; label: string; accent?: boolean }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <span
-        className={`mono text-[19px] font-semibold tracking-[-0.03em] ${accent ? "text-trace" : ""}`}
-      >
-        {value}
-      </span>
-      <span className="text-[11px] text-muted">{label}</span>
-    </div>
-  )
-}
-
 function Flame({ streak }: { streak: number }) {
   const size = streak >= 14 ? 24 : streak >= 7 ? 22 : 20
   return (
@@ -562,38 +592,92 @@ function Flame({ streak }: { streak: number }) {
   )
 }
 
-function SubjectRow({ subject, rule, divider, today }: { subject: Subject; rule: Rule; divider: boolean; today: string }) {
+function WeekReviewRow({
+  subject,
+  rule,
+  divider,
+  today,
+  onPostpone,
+}: {
+  subject: Subject
+  rule: Rule
+  divider: boolean
+  today: string
+  onPostpone: (id: string, newDate: string) => Promise<void>
+}) {
   const last = lastLogOf(subject)
-  const days = daysUntil(subject.next_date)
-  const doneToday = (subject.logs ?? []).some(l => l.logged_on === today)
+  const doneToday = (subject.logs ?? []).some((l) => l.logged_on === today)
+  const status = statusOf(subject, today)
+  const [postponing, setPostponing] = useState(false)
+  const [ppDate, setPpDate] = useState("")
+
   return (
-    <Link
-      href={doneToday ? `/assuntos/${subject.id}` : `/registrar?assunto=${subject.id}`}
-      className={`flex items-center gap-3 px-4 py-3.5 ${divider ? "hairline" : ""} ${doneToday ? "opacity-50" : ""}`}
-    >
-      {doneToday && (
-        <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-trace">
-          <circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M6 10.5l2.5 2.5 5.5-5.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+    <div className={`px-4 py-3.5 ${divider ? "hairline" : ""} ${doneToday ? "opacity-50" : ""}`}>
+      <div className="flex items-center gap-3">
+        {doneToday ? (
+          <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-trace">
+            <circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M6 10.5l2.5 2.5 5.5-5.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : (
+          <span
+            className={`h-2 w-2 rounded-full shrink-0 ${
+              status === "espera" ? "bg-hold" : status === "hoje" ? "bg-trace" : "bg-line"
+            }`}
+          />
+        )}
+        <Link
+          href={doneToday ? `/assuntos/${subject.id}` : `/registrar?assunto=${subject.id}`}
+          className="flex-1 min-w-0"
+        >
+          <span
+            className={`block truncate text-[15px] font-semibold tracking-[-0.015em] ${doneToday ? "line-through" : ""}`}
+          >
+            {subject.name}
+          </span>
+          <span className="mt-0.5 block truncate text-xs text-muted">
+            {doneToday
+              ? "Feito hoje"
+              : status === "hoje"
+                ? "hoje"
+                : status === "espera"
+                  ? "em espera"
+                  : `${weekdayShort(subject.next_date)} ${dayMonth(subject.next_date)}`}
+          </span>
+        </Link>
+        {last && <BandTag index={bandIndex(rule.level, last.accuracy)}>{last.accuracy}%</BandTag>}
+        {!doneToday && (
+          <button
+            onClick={() => { setPostponing((v) => !v); setPpDate("") }}
+            className="text-[11px] font-semibold text-muted active:scale-95"
+          >
+            Adiar
+          </button>
+        )}
+      </div>
+      {postponing && (
+        <div className="mt-2 flex items-center gap-2">
+          <CalendarClock className="h-4 w-4 text-muted shrink-0" />
+          <input
+            type="date"
+            value={ppDate}
+            min={shiftISO(today, 1)}
+            onChange={(e) => setPpDate(e.target.value)}
+            className="flex-1 text-[13px] bg-transparent border border-line rounded-lg px-2 py-1.5"
+          />
+          <button
+            onClick={async () => {
+              if (!ppDate) return
+              await onPostpone(subject.id, ppDate)
+              setPostponing(false)
+            }}
+            disabled={!ppDate}
+            className="text-[12px] font-semibold text-white bg-trace rounded-lg px-3 py-1.5 disabled:opacity-40 active:scale-95"
+          >
+            OK
+          </button>
+        </div>
       )}
-      <span className="min-w-0 flex-1">
-        <span className={`block truncate text-[15px] font-semibold tracking-[-0.015em] ${doneToday ? "line-through" : ""}`}>
-          {subject.name}
-        </span>
-        <span className="mt-0.5 block truncate text-xs text-muted">
-          {doneToday
-            ? "Feito hoje"
-            : [
-                stepName(subject.step),
-                days < 0 ? "em espera" : `volta ${dayMonth(subject.next_date)}`,
-                `${rule.questions} questões`,
-              ].join(", ")
-          }
-        </span>
-      </span>
-      {last && <BandTag index={bandIndex(rule.level, last.accuracy)}>{last.accuracy}%</BandTag>}
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
-    </Link>
+    </div>
   )
 }
