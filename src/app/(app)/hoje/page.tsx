@@ -10,7 +10,7 @@ import { stepName } from "@/components/mr1/timeline"
 import { getSubjects, getTrackedLessonIds, getDailyGoal, setDailyGoal as saveDailyGoal, getQuestionsOnDate, lastLogOf, statusOf } from "@/lib/db/subjects"
 import { getGradeLessons, getGradeLessonCount, getNextSuggestions } from "@/lib/db/grade-lessons"
 import { Search } from "lucide-react"
-import { getPlannedForDate, markPlannedDone, planStudy, type PlannedStudy } from "@/lib/db/planned-studies"
+import { getPlannedStudies, markPlannedDone, planStudy, type PlannedStudy } from "@/lib/db/planned-studies"
 import { CalendarPlus } from "lucide-react"
 import type { GradeLesson } from "@/lib/types"
 import { FALLBACK_NAME, getDisplayName, getRule } from "@/lib/db/rule"
@@ -47,7 +47,7 @@ export default function HojePage() {
   const [gradeTotal, setGradeTotal] = useState(0)
   const [day, setDay] = useState<string | null>(null)
   const [suggestions, setSuggestions] = useState<GradeLesson[]>([])
-  const [plannedToday, setPlannedToday] = useState<PlannedStudy[]>([])
+  const [allPlanned, setAllPlanned] = useState<PlannedStudy[]>([])
   const [dailyGoal, setDailyGoal] = useState(30)
   const [editingGoal, setEditingGoal] = useState(false)
   const [planSheet, setPlanSheet] = useState(false)
@@ -76,14 +76,14 @@ export default function HojePage() {
         setRule(currentRule)
         setName(displayName)
         setGradeTotal(total)
-        // Fetch daily goal + today's questions + planned
-        const todayStr = new Date().toISOString().slice(0, 10)
-        const [goal, qToday, todayPlanned] = await Promise.all([
+        // Fetch daily goal + today's questions + all planned studies
+        const todayStr = todayISO()
+        const [goal, qToday, planned] = await Promise.all([
           getDailyGoal(),
           getQuestionsOnDate(todayStr),
-          getPlannedForDate(todayStr),
+          getPlannedStudies(),
         ])
-        if (active) { setDailyGoal(goal); setQuestionsToday(qToday); setPlannedToday(todayPlanned) }
+        if (active) { setDailyGoal(goal); setQuestionsToday(qToday); setAllPlanned(planned) }
         const [next, lessons] = await Promise.all([getNextSuggestions(trackedIds, 3), getGradeLessons()])
         if (active) { setSuggestions(next); setAllLessons(lessons); setTrackedIds(trackedIds) }
         setLoading(false)
@@ -98,14 +98,12 @@ export default function HojePage() {
     }
   }, [fetchAll])
 
-  // Refetch planned studies when selected day changes
-  useEffect(() => {
-    if (!clientToday) return
-    const targetDate = day ?? clientToday
-    getPlannedForDate(targetDate).then(setPlannedToday).catch(() => {})
-  }, [day, clientToday])
-
   const today = clientToday
+
+  const plannedOnDate = useCallback(
+    (iso: string) => allPlanned.filter((p) => p.planned_date === iso),
+    [allPlanned],
+  )
 
   const onTime = useMemo(
     () => (today ? subjects.filter((s) => statusOf(s, today) === "hoje") : []),
@@ -125,8 +123,8 @@ export default function HojePage() {
     [subjects],
   )
   const weekCount = useMemo(
-    () => week.reduce((sum, iso) => sum + onDate(iso).length, 0),
-    [week, onDate],
+    () => week.reduce((sum, iso) => sum + onDate(iso).length + plannedOnDate(iso).length, 0),
+    [week, onDate, plannedOnDate],
   )
 
   const tracked = subjects.filter((s) => s.source === "grade").length
@@ -173,6 +171,7 @@ export default function HojePage() {
   const greeting = GREETINGS[fromISO(today).getDate() % GREETINGS.length]
   const selected = day ?? today
   const selectedList = day ? onDate(day) : onTime
+  const selectedPlanned = plannedOnDate(selected)
 
   return (
     <div className="flex flex-col gap-5">
@@ -262,7 +261,7 @@ export default function HojePage() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
             {day ? `${weekdayShort(day)}, ${dayMonth(day)}` : "Hoje"}
             <span className="mono ml-1.5 font-normal normal-case tracking-normal">
-              {selectedList.length + plannedToday.length}
+              {selectedList.length + selectedPlanned.length}
             </span>
           </p>
           {day && (
@@ -272,14 +271,14 @@ export default function HojePage() {
           )}
         </div>
 
-        {selectedList.length === 0 && plannedToday.length === 0 ? (
+        {selectedList.length === 0 && selectedPlanned.length === 0 ? (
           <p className="panel p-4 text-[13px] text-muted">
             Nada marcado para {selected === today ? "hoje" : "este dia"}.
           </p>
         ) : (
           <div className="panel overflow-hidden">
             {/* Planned studies */}
-            {plannedToday.map((p, i) => (
+            {selectedPlanned.map((p, i) => (
               <div key={p.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 || selectedList.length > 0 ? "" : ""}`}>
                 <span className="h-2 w-2 rounded-full bg-hold shrink-0" />
                 <Link
@@ -292,7 +291,7 @@ export default function HojePage() {
                 <button
                   onClick={async () => {
                     await markPlannedDone(p.id)
-                    setPlannedToday(prev => prev.filter(x => x.id !== p.id))
+                    setAllPlanned(prev => prev.filter(x => x.id !== p.id))
                   }}
                   className="text-[11px] text-muted active:scale-95"
                 >
@@ -302,7 +301,7 @@ export default function HojePage() {
             ))}
             {/* Reviews */}
             {selectedList.map((s, i) => (
-              <SubjectRow key={s.id} subject={s} rule={rule} divider={i > 0 || plannedToday.length > 0} today={today} />
+              <SubjectRow key={s.id} subject={s} rule={rule} divider={i > 0 || selectedPlanned.length > 0} today={today} />
             ))}
           </div>
         )}
@@ -317,7 +316,8 @@ export default function HojePage() {
         </div>
         <div className="flex gap-1.5">
           {week.map((iso) => {
-            const count = onDate(iso).length
+            const reviews = onDate(iso).length
+            const planned = plannedOnDate(iso).length
             const active = (day ?? today) === iso
             return (
               <button
@@ -331,10 +331,11 @@ export default function HojePage() {
               >
                 <span className="text-[10px] text-muted">{weekdayShort(iso)}</span>
                 <span className="mono text-[15px] font-semibold">{dayNumber(iso)}</span>
-                <span
-                  className={`h-1 w-1 rounded-full ${count ? "bg-trace" : "bg-transparent"}`}
-                  aria-hidden
-                />
+                <div className="flex gap-0.5 h-1" aria-hidden>
+                  {reviews > 0 && <span className="h-1 w-1 rounded-full bg-trace" />}
+                  {planned > 0 && <span className="h-1 w-1 rounded-full bg-hold" />}
+                  {reviews === 0 && planned === 0 && <span className="h-1 w-1 rounded-full bg-transparent" />}
+                </div>
               </button>
             )
           })}
@@ -419,7 +420,8 @@ export default function HojePage() {
                 onClick={async () => {
                   if (!planDate) return
                   setPlanSaving(true)
-                  await planStudy({ gradeLessonId: planningLesson.id, name: planningLesson.name, plannedDate: planDate })
+                  const newPlan = await planStudy({ gradeLessonId: planningLesson.id, name: planningLesson.name, plannedDate: planDate })
+                  setAllPlanned(prev => [...prev, newPlan])
                   setPlanSheet(false)
                   setPlanningLesson(null)
                   setPlanDate("")
