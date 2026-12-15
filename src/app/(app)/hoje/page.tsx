@@ -256,12 +256,13 @@ export default function HojePage() {
         )}
       </section>
 
+      {/* Unified day section: reviews + planned studies for selected day */}
       <section id="dia">
         <div className="mb-2.5 flex items-baseline justify-between">
           <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-            {day ? `Programadas para ${weekdayShort(day)}, ${dayMonth(day)}` : "Programadas para hoje"}
+            {day ? `${weekdayShort(day)}, ${dayMonth(day)}` : "Hoje"}
             <span className="mono ml-1.5 font-normal normal-case tracking-normal">
-              {selectedList.length}
+              {selectedList.length + plannedToday.length}
             </span>
           </p>
           {day && (
@@ -270,33 +271,42 @@ export default function HojePage() {
             </button>
           )}
         </div>
-        {selectedList.length === 0 ? (
+
+        {selectedList.length === 0 && plannedToday.length === 0 ? (
           <p className="panel p-4 text-[13px] text-muted">
-            Nada marcado para {selected === today ? "hoje" : "este dia"}. Você pode registrar um
-            estudo novo quando quiser.
+            Nada marcado para {selected === today ? "hoje" : "este dia"}.
           </p>
         ) : (
           <div className="panel overflow-hidden">
+            {/* Planned studies */}
+            {plannedToday.map((p, i) => (
+              <div key={p.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 || selectedList.length > 0 ? "" : ""}`}>
+                <span className="h-2 w-2 rounded-full bg-hold shrink-0" />
+                <Link
+                  href={`/registrar${p.grade_lesson_id ? `?lesson=${p.grade_lesson_id}` : ""}`}
+                  className="flex-1 min-w-0"
+                >
+                  <span className="block text-[14px] font-semibold truncate">{p.name}</span>
+                  <span className="text-[11px] text-hold">Estudo programado</span>
+                </Link>
+                <button
+                  onClick={async () => {
+                    await markPlannedDone(p.id)
+                    setPlannedToday(prev => prev.filter(x => x.id !== p.id))
+                  }}
+                  className="text-[11px] text-muted active:scale-95"
+                >
+                  Feito
+                </button>
+              </div>
+            ))}
+            {/* Reviews */}
             {selectedList.map((s, i) => (
-              <SubjectRow key={s.id} subject={s} rule={rule} divider={i > 0} today={today} />
+              <SubjectRow key={s.id} subject={s} rule={rule} divider={i > 0 || plannedToday.length > 0} today={today} />
             ))}
           </div>
         )}
       </section>
-
-      {waiting.length > 0 && (
-        <section>
-          <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-            Assuntos para revisar
-            <span className="mono ml-1.5 font-normal normal-case tracking-normal">{waiting.length}</span>
-          </p>
-          <div className="panel overflow-hidden">
-            {waiting.map((s, i) => (
-              <SubjectRow key={s.id} subject={s} rule={rule} divider={i > 0} today={today} />
-            ))}
-          </div>
-        </section>
-      )}
 
       <section>
         <div className="mb-2.5 flex items-baseline justify-between">
@@ -331,36 +341,6 @@ export default function HojePage() {
         </div>
       </section>
 
-      {/* Planned studies for today */}
-      {plannedToday.length > 0 && (
-        <section>
-          <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-            {day ? `Programado para ${weekdayShort(day)}, ${dayMonth(day)}` : "Programado para hoje"}
-          </p>
-          <div className="panel overflow-hidden">
-            {plannedToday.map((p, i) => (
-              <div key={p.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? "hairline" : ""}`}>
-                <Link
-                  href={`/registrar${p.grade_lesson_id ? `?lesson=${p.grade_lesson_id}` : ""}`}
-                  className="flex-1 min-w-0"
-                >
-                  <p className="text-[14px] font-semibold leading-tight">{p.name}</p>
-                  <span className="text-[11px] text-trace">Toque para registrar</span>
-                </Link>
-                <button
-                  onClick={async () => {
-                    await markPlannedDone(p.id)
-                    setPlannedToday(prev => prev.filter(x => x.id !== p.id))
-                  }}
-                  className="text-[11px] text-muted active:scale-95"
-                >
-                  Dispensar
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* Suggestions + schedule button */}
       <section>
