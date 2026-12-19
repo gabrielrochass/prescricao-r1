@@ -69,6 +69,7 @@ function Registrar() {
   const [loggedOn, setLoggedOn] = useState("") // yyyy-MM-dd, empty = today
   const [onlyWatched, setOnlyWatched] = useState(false) // "só assisti a aula"
 
+  const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<{ subject: Subject; result: RuleResult } | null>(null)
   const [sheet, setSheet] = useState<"rule" | "why" | "adjust" | null>(null)
 
@@ -150,7 +151,8 @@ function Registrar() {
   }
 
   async function save() {
-    if (!name.trim()) return
+    if (!name.trim() || saving) return
+    setSaving(true)
     const result = await saveStudy({
       rule,
       subjectId: subject?.id ?? null,
@@ -420,10 +422,10 @@ function Registrar() {
       <button
         type="button"
         onClick={save}
-        disabled={!name.trim()}
+        disabled={!name.trim() || saving}
         className="rounded-xl bg-trace py-3.5 text-[15px] font-semibold text-white disabled:opacity-40"
       >
-        Salvar registro
+        {saving ? "Salvando…" : "Salvar registro"}
       </button>
       <p className="sr-only">A revisão fica marcada para {plural(preview, "dia", "dias")}.</p>
 

@@ -125,14 +125,24 @@ export default function HojePage() {
     return count
   }, [subjects, today])
 
-  // Last 7 days accuracy for spark line
+  // Last 7 days accuracy — group by subject to avoid inflating from duplicate logs
   const recentAccuracy = useMemo(() => {
     if (!today) return []
     const last7 = Array.from({ length: 7 }, (_, i) => shiftISO(today, -(6 - i)))
     return last7.map((d) => {
-      const dayLogs = subjects.flatMap((s) => (s.logs ?? []).filter((l) => l.logged_on === d))
-      if (dayLogs.length === 0) return null
-      return Math.round(dayLogs.reduce((s, l) => s + l.accuracy, 0) / dayLogs.length)
+      // Group by subject: take weighted average (total correct / total done)
+      let totalDone = 0
+      let totalCorrect = 0
+      for (const s of subjects) {
+        for (const l of s.logs ?? []) {
+          if (l.logged_on === d) {
+            totalDone += l.questions_done
+            totalCorrect += l.questions_correct
+          }
+        }
+      }
+      if (totalDone === 0) return null
+      return Math.round((totalCorrect / totalDone) * 100)
     })
   }, [subjects, today])
 
@@ -142,9 +152,31 @@ export default function HojePage() {
     return subjects.flatMap((s) =>
       (s.logs ?? [])
         .filter((l) => l.logged_on === activeDay)
-        .map((l) => ({ ...l, subjectName: s.name })),
+        .map((l) => ({ ...l, subjectName: s.name, subjectId: s.id })),
     )
   }, [subjects, activeDay])
+  // Group by subject to consolidate duplicate logs
+  const dayBySubject = useMemo(() => {
+    const map = new Map<string, { name: string; done: number; correct: number; accuracy: number; count: number }>()
+    for (const l of dayDetailLogs) {
+      const existing = map.get(l.subjectId)
+      if (existing) {
+        existing.done += l.questions_done
+        existing.correct += l.questions_correct
+        existing.count += 1
+        existing.accuracy = existing.done > 0 ? Math.round((existing.correct / existing.done) * 100) : 0
+      } else {
+        map.set(l.subjectId, {
+          name: l.subjectName,
+          done: l.questions_done,
+          correct: l.questions_correct,
+          accuracy: l.questions_done > 0 ? Math.round((l.questions_correct / l.questions_done) * 100) : 0,
+          count: 1,
+        })
+      }
+    }
+    return [...map.values()].sort((a, b) => b.done - a.done)
+  }, [dayDetailLogs])
   const dayQuestions = dayDetailLogs.reduce((s, l) => s + l.questions_done, 0)
   const dayCorrect = dayDetailLogs.reduce((s, l) => s + l.questions_correct, 0)
 
@@ -543,7 +575,7 @@ export default function HojePage() {
           title={chartDay ? `Questões de ${dayMonth(chartDay)}` : "Questões de hoje"}
           onClose={() => setShowDayDetail(false)}
         >
-          {dayDetailLogs.length === 0 ? (
+          {dayBySubject.length === 0 ? (
             <p className="text-[13px] text-muted py-4">Nenhuma questão registrada neste dia.</p>
           ) : (
             <>
@@ -554,15 +586,16 @@ export default function HojePage() {
                 </span>
               </div>
               <div className="panel overflow-hidden">
-                {dayDetailLogs.map((log, i) => (
-                  <div key={log.id} className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? "hairline" : ""}`}>
+                {dayBySubject.map((entry, i) => (
+                  <div key={entry.name} className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? "hairline" : ""}`}>
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[14px] font-semibold truncate">{log.subjectName}</span>
+                      <span className="block text-[14px] font-semibold truncate">{entry.name}</span>
                       <span className="text-[11px] text-muted">
-                        {log.questions_correct} de {log.questions_done} questões
+                        {entry.correct} de {entry.done} questões
+                        {entry.count > 1 ? ` (${entry.count} registros)` : ""}
                       </span>
                     </span>
-                    <BandTag index={bandIndex(rule.level, log.accuracy)}>{log.accuracy}%</BandTag>
+                    <BandTag index={bandIndex(rule.level, entry.accuracy)}>{entry.accuracy}%</BandTag>
                   </div>
                 ))}
               </div>
