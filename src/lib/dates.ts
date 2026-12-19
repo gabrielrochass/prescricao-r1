@@ -27,7 +27,7 @@ export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 
 
 /** Como a distância até a data é dita na interface, sem tom de cobrança. */
 export function whenLabel(days: number): string {
-  if (days < 0) return 'em espera'
+  if (days < 0) return 'atrasada'
   if (days === 0) return 'hoje'
   if (days === 1) return 'amanhã'
   return `em ${days} dias`

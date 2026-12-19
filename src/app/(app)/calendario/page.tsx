@@ -145,7 +145,7 @@ export default function CalendarioPage() {
                 <div className="flex gap-0.5 mt-1 h-[5px]">
                   {reviewCount > 0 && (
                     <span className={`h-[5px] w-[5px] rounded-full ${
-                      isSelected ? "bg-white/80" : hasOverdue ? "bg-hold" : "bg-trace"
+                      isSelected ? "bg-white/80" : hasOverdue ? "bg-down" : "bg-trace"
                     }`} />
                   )}
                   {hasPlanned && (
@@ -163,7 +163,7 @@ export default function CalendarioPage() {
         <div className="mt-3 pt-2 border-t border-line flex gap-4 justify-center text-[10px] text-muted">
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-trace" /> Revisão</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-hold" /> Programado</span>
-          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-hold" /> Atrasada</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-down" /> Atrasada</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-trace-soft" /> Hoje</span>
         </div>
       </div>

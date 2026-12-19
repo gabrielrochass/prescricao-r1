@@ -20,8 +20,8 @@ type Dimension = "status" | "step" | "source"
 
 const STATUS_LABEL: Record<StatusFilter, string> = {
   todos: "Todas as situações",
-  hoje: "Programadas para hoje",
-  espera: "Em espera",
+  hoje: "Para hoje",
+  espera: "Atrasadas",
   agendado: "Agendadas",
 }
 
@@ -122,7 +122,7 @@ export default function AssuntosPage() {
             <span className="text-[10px] text-muted">para hoje</span>
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className={`mono text-[17px] font-semibold ${byStatus("espera") > 0 ? "text-hold" : ""}`}>{byStatus("espera")}</span>
+            <span className={`mono text-[17px] font-semibold ${byStatus("espera") > 0 ? "text-down" : ""}`}>{byStatus("espera")}</span>
             <span className="text-[10px] text-muted">atrasadas</span>
           </div>
         </div>
@@ -179,10 +179,10 @@ export default function AssuntosPage() {
                   <span className="block truncate text-[15px] font-semibold tracking-[-0.015em]">
                     {s.name}
                   </span>
-                  <span className="mt-0.5 block truncate text-xs text-muted">
+                  <span className={`mt-0.5 block truncate text-xs ${state === "espera" ? "text-down" : "text-muted"}`}>
                     {[
                       stepName(s.step),
-                      state === "espera" ? "em espera" : `volta ${dayMonth(s.next_date)}`,
+                      state === "espera" ? "atrasada" : state === "hoje" ? "hoje" : `volta ${dayMonth(s.next_date)}`,
                     ].join(", ")}
                   </span>
                 </span>

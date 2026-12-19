@@ -652,7 +652,7 @@ function WeekReviewRow({
         ) : (
           <span
             className={`h-2 w-2 rounded-full shrink-0 ${
-              status === "espera" ? "bg-hold" : status === "hoje" ? "bg-trace" : "bg-line"
+              status === "espera" ? "bg-down" : status === "hoje" ? "bg-trace" : "bg-line"
             }`}
           />
         )}
