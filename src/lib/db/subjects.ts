@@ -79,7 +79,28 @@ export async function saveStudy(params: {
 }): Promise<SavedStudy> {
   const { rule, subjectId, done, correct } = params
   const logDate = params.loggedOn ?? today()
-  const existing = subjectId ? await getSubject(subjectId) : null
+  // Find existing subject: by id, by grade_lesson_id, or by name (case-insensitive)
+  let existing: Subject | null = null
+  if (subjectId) {
+    existing = await getSubject(subjectId)
+  } else if (params.gradeLessonId) {
+    const { data } = await getSupabase()
+      .from('subjects')
+      .select(SELECT)
+      .eq('user_id', DEFAULT_USER_ID)
+      .eq('grade_lesson_id', params.gradeLessonId)
+      .single()
+    if (data) existing = sortLogs(data as Subject)
+  }
+  if (!existing && params.name.trim()) {
+    const { data } = await getSupabase()
+      .from('subjects')
+      .select(SELECT)
+      .eq('user_id', DEFAULT_USER_ID)
+      .ilike('name', params.name.trim())
+      .single()
+    if (data) existing = sortLogs(data as Subject)
+  }
   const last = existing ? lastLogOf(existing) : null
 
   const result = applyRule({
