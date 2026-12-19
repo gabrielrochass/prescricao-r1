@@ -34,6 +34,7 @@ import {
 } from "@/lib/engine/review-rule"
 import type { GradeLesson, Subject } from "@/lib/types"
 import { LoadError, errorMessage } from "@/components/mr1/load-error"
+import { playCheck } from "@/lib/sounds"
 import { dayMonth, plural, shiftISO, todayISO, weekdayShort } from "@/lib/dates"
 
 const PRESETS = [10, 15, 20, 30, 40]
@@ -166,6 +167,7 @@ function Registrar() {
       needsQuestions: onlyWatched,
     })
     setSaved(result)
+    playCheck()
   }
 
   if (error) return <LoadError message={error} />
