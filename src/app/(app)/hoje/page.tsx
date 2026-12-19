@@ -184,13 +184,8 @@ export default function HojePage() {
     if (!today) return []
     const weekEnd = shiftISO(today, 6)
     return subjects
-      .filter((s) => statusOf(s, today) === "espera" || (s.next_date >= today && s.next_date <= weekEnd))
-      .sort((a, b) => {
-        const aOv = statusOf(a, today) === "espera" ? 0 : 1
-        const bOv = statusOf(b, today) === "espera" ? 0 : 1
-        if (aOv !== bOv) return aOv - bOv
-        return a.next_date.localeCompare(b.next_date)
-      })
+      .filter((s) => s.next_date >= today && s.next_date <= weekEnd)
+      .sort((a, b) => a.next_date.localeCompare(b.next_date))
   }, [subjects, today])
 
   if (error) return <LoadError message={error} />
