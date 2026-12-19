@@ -19,7 +19,6 @@ import { LoadError, errorMessage } from "@/components/mr1/load-error"
 import { useToday } from "@/lib/use-today"
 import {
   dayMonth,
-  dayNumber,
   fromISO,
   longDate,
   shiftISO,
@@ -41,7 +40,6 @@ export default function HojePage() {
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [rule, setRule] = useState<Rule>(DEFAULT_RULE)
   const [name, setName] = useState(FALLBACK_NAME)
-  const [day, setDay] = useState<string | null>(null)
   const [suggestions, setSuggestions] = useState<GradeLesson[]>([])
   const [allPlanned, setAllPlanned] = useState<PlannedStudy[]>([])
   const [dailyGoal, setDailyGoal] = useState(30)
@@ -97,19 +95,6 @@ export default function HojePage() {
 
   const today = clientToday
 
-  const plannedOnDate = useCallback(
-    (iso: string) => allPlanned.filter((p) => p.planned_date === iso),
-    [allPlanned],
-  )
-
-  const week = useMemo(
-    () => (today ? Array.from({ length: 7 }, (_, i) => shiftISO(today, i)) : []),
-    [today],
-  )
-  const onDate = useCallback(
-    (iso: string) => subjects.filter((s) => s.next_date === iso),
-    [subjects],
-  )
   // Streak: consecutive days with at least one log (counting backwards from today)
   const streak = useMemo(() => {
     if (!today) return 0
@@ -188,14 +173,25 @@ export default function HojePage() {
       .sort((a, b) => a.next_date.localeCompare(b.next_date))
   }, [subjects, today])
 
+  // Unified week: reviews + planned studies, sorted by date
+  type WeekItem = { kind: "revisao"; date: string; subject: Subject } | { kind: "estudo"; date: string; planned: PlannedStudy }
+  const weekItems = useMemo((): WeekItem[] => {
+    if (!today) return []
+    const weekEnd = shiftISO(today, 6)
+    const items: WeekItem[] = [
+      ...weekReviews.map((s): WeekItem => ({ kind: "revisao", date: s.next_date, subject: s })),
+      ...allPlanned
+        .filter((p) => p.planned_date >= today && p.planned_date <= weekEnd)
+        .map((p): WeekItem => ({ kind: "estudo", date: p.planned_date, planned: p })),
+    ]
+    return items.sort((a, b) => a.date.localeCompare(b.date))
+  }, [today, weekReviews, allPlanned])
+
   if (error) return <LoadError message={error} />
   if (loading || !today)
     return <p className="pt-8 text-center text-[13px] text-muted">Carregando…</p>
 
   const greeting = GREETINGS[fromISO(today).getDate() % GREETINGS.length]
-  const selected = day ?? today
-  const selectedPlanned = plannedOnDate(selected)
-
   return (
     <div className="flex flex-col gap-5">
       <header>
@@ -312,121 +308,66 @@ export default function HojePage() {
         )}
       </section>
 
-      {/* Week reviews — persistent to-do list */}
-      <section>
-        <div className="mb-2.5 flex items-baseline justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-            Revisões da semana
-            <span className="mono ml-1.5 font-normal normal-case tracking-normal">
-              {weekReviews.length}
-            </span>
-          </p>
-        </div>
-
-        {weekReviews.length === 0 ? (
-          <p className="panel p-4 text-[13px] text-muted">Nenhuma revisão marcada para esta semana.</p>
-        ) : (
-          <>
-            {weekReviews.every((s) => (s.logs ?? []).some((l) => l.logged_on === today)) && (
-              <p className="mb-2 rounded-xl bg-trace-soft px-4 py-2.5 text-[13px] font-semibold text-trace">
-                Nada pendente
-              </p>
-            )}
-            <div className="panel overflow-hidden">
-              {weekReviews.map((s, i) => (
-                <WeekReviewRow
-                  key={s.id}
-                  subject={s}
-                  rule={rule}
-                  divider={i > 0}
-                  today={today}
-                  onPostpone={async (id, newDate) => {
-                    await moveReviewDate(id, newDate)
-                    setSubjects((prev) => prev.map((x) => (x.id === id ? { ...x, next_date: newDate } : x)))
-                  }}
-                />
-              ))}
-            </div>
-          </>
-        )}
-      </section>
-
+      {/* Minha semana — unified reviews + planned studies */}
       <section>
         <div className="mb-2.5 flex items-baseline justify-between">
           <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
             Minha semana
+            <span className="mono ml-1.5 font-normal normal-case tracking-normal">
+              {weekItems.length}
+            </span>
           </p>
           <Link href="/calendario" className="text-xs font-semibold text-trace">Ver mês</Link>
         </div>
-        <div className="flex gap-1.5">
-          {week.map((iso) => {
-            const reviews = onDate(iso).length
-            const planned = plannedOnDate(iso).length
-            const active = (day ?? today) === iso
-            return (
-              <button
-                key={iso}
-                type="button"
-                onClick={() => setDay(iso === today ? null : iso === day ? null : iso)}
-                aria-pressed={active}
-                className={`flex flex-1 flex-col items-center gap-1 rounded-xl border py-2 ${
-                  active ? "border-ink bg-surface" : "border-line bg-surface/60"
-                }`}
-              >
-                <span className="text-[10px] text-muted">{weekdayShort(iso)}</span>
-                <span className="mono text-[15px] font-semibold">{dayNumber(iso)}</span>
-                <div className="flex gap-0.5 h-1" aria-hidden>
-                  {reviews > 0 && <span className="h-1 w-1 rounded-full bg-trace" />}
-                  {planned > 0 && <span className="h-1 w-1 rounded-full bg-hold" />}
-                  {reviews === 0 && planned === 0 && <span className="h-1 w-1 rounded-full bg-transparent" />}
-                </div>
-              </button>
-            )
-          })}
-        </div>
-      </section>
 
-      {/* Planned studies for selected day */}
-      {selectedPlanned.length > 0 && (
-        <section>
-          <div className="mb-2.5 flex items-baseline justify-between">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-              {day ? `Programado ${weekdayShort(day)}, ${dayMonth(day)}` : "Programado para hoje"}
-              <span className="mono ml-1.5 font-normal normal-case tracking-normal">
-                {selectedPlanned.length}
-              </span>
-            </p>
-            {day && (
-              <button type="button" className="text-xs font-semibold text-trace" onClick={() => setDay(null)}>
-                Voltar para hoje
-              </button>
-            )}
-          </div>
+        {weekItems.length === 0 ? (
+          <p className="panel p-4 text-[13px] text-muted">Nada marcado para esta semana.</p>
+        ) : (
           <div className="panel overflow-hidden">
-            {selectedPlanned.map((p, i) => (
-              <div key={p.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? "hairline" : ""}`}>
-                <span className="h-2 w-2 rounded-full bg-hold shrink-0" />
-                <Link
-                  href={`/registrar${p.grade_lesson_id ? `?lesson=${p.grade_lesson_id}` : ""}`}
-                  className="flex-1 min-w-0"
-                >
-                  <span className="block text-[14px] font-semibold truncate">{p.name}</span>
-                  <span className="text-[11px] text-hold">Estudo programado</span>
-                </Link>
-                <button
-                  onClick={async () => {
-                    await markPlannedDone(p.id)
-                    setAllPlanned((prev) => prev.filter((x) => x.id !== p.id))
-                  }}
-                  className="text-[11px] text-muted active:scale-95"
-                >
-                  Feito
-                </button>
-              </div>
-            ))}
+            {weekItems.map((item, i) => {
+              if (item.kind === "revisao") {
+                return (
+                  <WeekReviewRow
+                    key={item.subject.id}
+                    subject={item.subject}
+                    rule={rule}
+                    divider={i > 0}
+                    today={today}
+                    onPostpone={async (id, newDate) => {
+                      await moveReviewDate(id, newDate)
+                      setSubjects((prev) => prev.map((x) => (x.id === id ? { ...x, next_date: newDate } : x)))
+                    }}
+                  />
+                )
+              }
+              const p = item.planned
+              return (
+                <div key={p.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? "hairline" : ""}`}>
+                  <span className="h-2 w-2 rounded-full bg-hold shrink-0" />
+                  <Link
+                    href={`/registrar${p.grade_lesson_id ? `?lesson=${p.grade_lesson_id}` : ""}`}
+                    className="flex-1 min-w-0"
+                  >
+                    <span className="block text-[14px] font-semibold truncate">{p.name}</span>
+                    <span className="text-[11px] text-hold">
+                      Estudo, {weekdayShort(p.planned_date)} {dayMonth(p.planned_date)}
+                    </span>
+                  </Link>
+                  <button
+                    onClick={async () => {
+                      await markPlannedDone(p.id)
+                      setAllPlanned((prev) => prev.filter((x) => x.id !== p.id))
+                    }}
+                    className="text-[11px] text-muted active:scale-95"
+                  >
+                    Feito
+                  </button>
+                </div>
+              )
+            })}
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       {/* Suggestions + schedule button */}
       <section>
@@ -714,11 +655,7 @@ function WeekReviewRow({
           <span className="mt-0.5 block truncate text-xs text-muted">
             {doneToday
               ? "Feito hoje"
-              : status === "hoje"
-                ? "hoje"
-                : status === "espera"
-                  ? "em espera"
-                  : `${weekdayShort(subject.next_date)} ${dayMonth(subject.next_date)}`}
+              : `Revisão, ${subject.next_date === today ? "hoje" : `${weekdayShort(subject.next_date)} ${dayMonth(subject.next_date)}`}`}
           </span>
         </Link>
         {last && <BandTag index={bandIndex(rule.level, last.accuracy)}>{last.accuracy}%</BandTag>}
