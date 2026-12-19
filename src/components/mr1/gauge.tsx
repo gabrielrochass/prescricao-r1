@@ -19,12 +19,12 @@ export function Gauge({ accuracy, level }: { accuracy: number; level: RuleLevel 
         className="absolute top-[-4px] w-[2px] h-[15px] rounded-sm bg-ink"
         style={{ left: `calc(${Math.min(99, Math.max(1, accuracy))}% - 1px)` }}
       />
-      <div className="mt-2 flex justify-between text-[10px] text-muted">
+      <div className="mt-2 flex justify-between text-[11px] text-muted">
         <span>aproxima</span>
         <span>mantém</span>
         <span>espaça</span>
       </div>
-      <div className="relative h-[11px] text-[9.5px] text-muted mono">
+      <div className="relative h-[13px] text-[11px] text-muted mono">
         <span className="absolute -translate-x-1/2" style={{ left: `${keep}%` }}>
           {keep}%
         </span>

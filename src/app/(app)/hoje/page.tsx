@@ -20,22 +20,11 @@ import { playCheck } from "@/lib/sounds"
 import { useToday } from "@/lib/use-today"
 import {
   dayMonth,
-  fromISO,
   longDate,
   shiftISO,
   todayISO,
   weekdayShort,
 } from "@/lib/dates"
-
-const GREETINGS = [
-  "Que bom te ver por aqui.",
-  "Bom te encontrar de novo.",
-  "Vamos ao que interessa.",
-  "Hoje tem bloco para fazer.",
-  "Um assunto de cada vez.",
-  "Pronta quando você estiver.",
-  "Seu estudo te esperou.",
-]
 
 export default function HojePage() {
   const [subjects, setSubjects] = useState<Subject[]>([])
@@ -190,15 +179,23 @@ export default function HojePage() {
 
   if (error) return <LoadError message={error} />
   if (loading || !today)
-    return <p className="pt-8 text-center text-[13px] text-muted">Carregando…</p>
+    return (
+      <div className="flex flex-col gap-5 pt-2">
+        <div className="h-10 w-40 rounded-lg bg-line animate-pulse" />
+        <div className="panel p-4 space-y-3">
+          <div className="h-4 w-32 rounded bg-line animate-pulse" />
+          <div className="h-1.5 rounded-full bg-line animate-pulse" />
+          <div className="h-[44px] rounded bg-line/50 animate-pulse" />
+        </div>
+        <div className="panel p-4 h-20 rounded-card bg-line/30 animate-pulse" />
+      </div>
+    )
 
-  const greeting = GREETINGS[fromISO(today).getDate() % GREETINGS.length]
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1 className="text-[27px] font-semibold tracking-[-0.03em]">Oi, {name}</h1>
-        <p className="mt-0.5 text-[15px]">{greeting}</p>
-        <p className="mt-1 text-xs text-muted">{longDate(today)}</p>
+        <h1 className="text-[28px] font-semibold tracking-[-0.03em]">Oi, {name}</h1>
+        <p className="mt-1 text-[13px] text-muted">{longDate(today)}</p>
       </header>
 
       {/* Daily focus card — meta + streak only */}
@@ -227,7 +224,7 @@ export default function HojePage() {
                 </button>
               </div>
             </div>
-            <div className="h-[5px] overflow-hidden rounded-full bg-line">
+            <div className="h-1.5 overflow-hidden rounded-full bg-line">
               <i
                 className="block h-full rounded-full transition-all"
                 style={{
@@ -253,7 +250,7 @@ export default function HojePage() {
           {/* Streak */}
           <div className="flex flex-col items-center ml-4 min-w-[48px]">
             <span className="flex items-center gap-0.5">
-              <span className={`mono text-[22px] font-semibold tracking-[-0.03em] ${streak > 0 ? "text-trace" : ""}`}>
+              <span className={`mono text-[20px] font-semibold tracking-[-0.03em] ${streak > 0 ? "text-trace" : ""}`}>
                 {streak}
               </span>
               {streak > 0 && <Flame streak={streak} />}
@@ -265,8 +262,8 @@ export default function HojePage() {
         {/* Accuracy last 7 days — with labels */}
         {recentAccuracy.some((v) => v !== null) && (
           <div className="mt-3 pt-3 border-t border-line">
-            <p className="text-[10px] font-semibold text-muted mb-2">Acerto por dia</p>
-            <div className="flex items-end gap-1 h-[32px]">
+            <p className="text-[11px] font-semibold text-muted mb-2">Acerto por dia</p>
+            <div className="flex items-end gap-1.5 h-[44px]">
               {recentAccuracy.map((val, i) => {
                 const barDay = shiftISO(today!, -(6 - i))
                 const isActive = chartDay === barDay
@@ -275,15 +272,15 @@ export default function HojePage() {
                     key={i}
                     type="button"
                     onClick={() => setChartDay(barDay === today ? null : isActive ? null : barDay)}
-                    className={`flex-1 flex flex-col items-center rounded-sm ${isActive ? "ring-1 ring-trace" : ""}`}
+                    className={`flex-1 flex flex-col items-center justify-end rounded-md py-1 ${isActive ? "bg-trace-soft" : ""}`}
                   >
                     {val !== null && (
-                      <span className="mono text-[8px] font-semibold text-muted mb-0.5">{val}%</span>
+                      <span className={`mono text-[10px] font-semibold mb-1 ${isActive ? "text-trace" : "text-muted"}`}>{val}%</span>
                     )}
                     <div
                       className="w-full rounded-sm"
                       style={{
-                        height: val !== null ? `${Math.max(4, (val / 100) * 20)}px` : "2px",
+                        height: val !== null ? `${Math.max(4, (val / 100) * 24)}px` : "2px",
                         background: val !== null
                           ? val >= 80 ? "var(--trace)" : val >= 60 ? "var(--hold)" : "var(--down)"
                           : "var(--line)",
@@ -294,12 +291,12 @@ export default function HojePage() {
                 )
               })}
             </div>
-            <div className="flex gap-1 mt-1">
+            <div className="flex gap-1.5 mt-1.5">
               {recentAccuracy.map((_, i) => {
                 const barDay = shiftISO(today!, -(6 - i))
                 const isActive = chartDay === barDay
                 return (
-                  <span key={i} className={`flex-1 text-center text-[8px] ${isActive ? "font-bold text-trace" : "text-muted"}`}>
+                  <span key={i} className={`flex-1 text-center text-[10px] ${isActive ? "font-bold text-trace" : "text-muted"}`}>
                     {weekdayShort(barDay)}
                   </span>
                 )
@@ -311,7 +308,7 @@ export default function HojePage() {
 
       {/* Minha semana — unified reviews + planned studies */}
       <section>
-        <div className="mb-2.5 flex items-baseline justify-between">
+        <div className="mb-3 flex items-baseline justify-between">
           <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
             Minha semana
             <span className="mono ml-1.5 font-normal normal-case tracking-normal">
@@ -322,7 +319,10 @@ export default function HojePage() {
         </div>
 
         {weekItems.length === 0 ? (
-          <p className="panel p-4 text-[13px] text-muted">Nada marcado para esta semana.</p>
+          <p className="panel p-4 text-[13px] text-muted">
+            Nada marcado para esta semana.{" "}
+            <Link href="/grade" className="font-semibold text-trace">Programar pela grade</Link>
+          </p>
         ) : (
           <div className="panel overflow-hidden">
             {weekItems.map((item, i) => {
@@ -343,7 +343,7 @@ export default function HojePage() {
               }
               const p = item.planned
               return (
-                <div key={p.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? "hairline" : ""} ${p.done ? "opacity-50" : ""}`}>
+                <div key={p.id} className={`flex items-center gap-3 px-4 py-3.5 transition-opacity duration-300 ${i > 0 ? "hairline" : ""} ${p.done ? "opacity-50" : ""}`}>
                   {p.done ? (
                     <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-trace">
                       <circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -384,7 +384,7 @@ export default function HojePage() {
 
       {/* Suggestions + schedule button */}
       <section>
-        <div className="mb-2.5 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between">
           <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
             Sugestão de estudo
           </p>
@@ -642,7 +642,7 @@ function WeekReviewRow({
   const [ppDate, setPpDate] = useState("")
 
   return (
-    <div className={`px-4 py-3.5 ${divider ? "hairline" : ""} ${doneToday ? "opacity-50" : ""}`}>
+    <div className={`px-4 py-3.5 transition-opacity duration-300 ${divider ? "hairline" : ""} ${doneToday ? "opacity-50" : ""}`}>
       <div className="flex items-center gap-3">
         {doneToday ? (
           <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-trace">

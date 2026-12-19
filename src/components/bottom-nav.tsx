@@ -31,7 +31,7 @@ export function BottomNav() {
                 className="touch-target relative flex flex-1 flex-col items-center justify-center gap-0.5"
               >
                 <span
-                  className={`flex h-11 w-11 items-center justify-center rounded-full -mt-4 shadow-md ${
+                  className={`flex h-11 w-11 items-center justify-center rounded-full -mt-4 ring-4 ring-paper ${
                     active ? "bg-trace" : "bg-trace"
                   }`}
                 >

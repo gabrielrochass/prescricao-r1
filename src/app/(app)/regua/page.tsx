@@ -49,7 +49,7 @@ export default function ReguaPage() {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1 className="text-[27px] font-semibold tracking-[-0.03em]">Régua de revisão</h1>
+        <h1 className="text-[28px] font-semibold tracking-[-0.03em]">Régua de revisão</h1>
         <p className="mt-1 text-[13px] leading-[1.55] text-muted">
           Você faz um bloco de {rule.questions} questões e o seu acerto decide quando o assunto
           volta. Repetir a mesma faixa na revisão seguinte espaça mais um pouco, porque a retenção

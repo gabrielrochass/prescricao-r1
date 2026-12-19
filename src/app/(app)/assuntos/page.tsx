@@ -109,7 +109,7 @@ export default function AssuntosPage() {
           <span className="text-[13px] font-semibold">Grade do EMR</span>
           <span className="mono text-xs text-muted">{trackedCount} de {gradeTotal} aulas</span>
         </div>
-        <div className="h-[5px] overflow-hidden rounded-full bg-line">
+        <div className="h-1.5 overflow-hidden rounded-full bg-line">
           <i className="block h-full rounded-full bg-trace" style={{ width: `${gradeTotal ? Math.max(2, Math.round((trackedCount / gradeTotal) * 100)) : 2}%` }} />
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2">

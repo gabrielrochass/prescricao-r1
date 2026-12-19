@@ -22,7 +22,7 @@ export function Dial({
           type="button"
           aria-label={`Diminuir ${label.toLowerCase()}`}
           onClick={() => onChange(-1)}
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-line text-muted"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-muted"
         >
           <Minus className="h-[15px] w-[15px]" />
         </button>
@@ -33,7 +33,7 @@ export function Dial({
           type="button"
           aria-label={`Aumentar ${label.toLowerCase()}`}
           onClick={() => onChange(1)}
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-line text-muted"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-muted"
         >
           <Plus className="h-[15px] w-[15px]" />
         </button>

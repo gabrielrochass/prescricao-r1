@@ -107,7 +107,7 @@ export default function GradePage() {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1 className="text-[27px] font-semibold tracking-[-0.03em]">Grade do EMR</h1>
+        <h1 className="text-[28px] font-semibold tracking-[-0.03em]">Grade do EMR</h1>
         <p className="mt-0.5 text-[15px]">Extensivo 2025 R1 Bônus</p>
       </header>
 

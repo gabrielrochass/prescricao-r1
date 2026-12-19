@@ -85,7 +85,7 @@ export default function CalendarioPage() {
   return (
     <div className="flex flex-col gap-5">
       <header className="flex items-center justify-between">
-        <h1 className="text-[27px] font-semibold tracking-[-0.03em]">Calendário</h1>
+        <h1 className="text-[28px] font-semibold tracking-[-0.03em]">Calendário</h1>
         <button onClick={() => { setViewMonth(new Date()); setSelectedDate(today) }} className="text-xs font-semibold text-trace">
           Hoje
         </button>
