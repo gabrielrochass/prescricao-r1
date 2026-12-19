@@ -10,12 +10,18 @@ export interface PlannedStudy {
   created_at: string
 }
 
+/** Fetch all planned studies: undone + done from recent week (for check display). */
 export async function getPlannedStudies(): Promise<PlannedStudy[]> {
+  const today = new Date()
+  const weekAgo = new Date(today)
+  weekAgo.setDate(weekAgo.getDate() - 7)
+  const cutoff = weekAgo.toISOString().slice(0, 10)
+
   const { data, error } = await getSupabase()
     .from('planned_studies')
     .select('*')
     .eq('user_id', DEFAULT_USER_ID)
-    .eq('done', false)
+    .or(`done.eq.false,planned_date.gte.${cutoff}`)
     .order('planned_date')
   if (error) throw error
   return data

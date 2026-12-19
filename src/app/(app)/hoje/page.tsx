@@ -16,6 +16,7 @@ import { FALLBACK_NAME, getDisplayName, getRule } from "@/lib/db/rule"
 import { bandIndex, DEFAULT_RULE, type Rule } from "@/lib/engine/review-rule"
 import type { Subject } from "@/lib/types"
 import { LoadError, errorMessage } from "@/components/mr1/load-error"
+import { playCheck } from "@/lib/sounds"
 import { useToday } from "@/lib/use-today"
 import {
   dayMonth,
@@ -342,26 +343,38 @@ export default function HojePage() {
               }
               const p = item.planned
               return (
-                <div key={p.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? "hairline" : ""}`}>
-                  <span className="h-2 w-2 rounded-full bg-hold shrink-0" />
+                <div key={p.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? "hairline" : ""} ${p.done ? "opacity-50" : ""}`}>
+                  {p.done ? (
+                    <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-trace">
+                      <circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                      <path d="M6 10.5l2.5 2.5 5.5-5.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  ) : (
+                    <span className="h-2 w-2 rounded-full bg-hold shrink-0" />
+                  )}
                   <Link
-                    href={`/registrar${p.grade_lesson_id ? `?lesson=${p.grade_lesson_id}` : ""}`}
+                    href={p.done ? "#" : `/registrar${p.grade_lesson_id ? `?lesson=${p.grade_lesson_id}` : ""}`}
                     className="flex-1 min-w-0"
                   >
-                    <span className="block text-[14px] font-semibold truncate">{p.name}</span>
-                    <span className="text-[11px] text-hold">
-                      Estudo · {weekdayShort(p.planned_date)} {dayMonth(p.planned_date)}
+                    <span className={`block text-[14px] font-semibold truncate ${p.done ? "line-through" : ""}`}>{p.name}</span>
+                    <span className={`text-[11px] ${p.done ? "text-muted" : "text-hold"}`}>
+                      {p.done
+                        ? "Feito hoje"
+                        : `Estudo · ${weekdayShort(p.planned_date)} ${dayMonth(p.planned_date)}`}
                     </span>
                   </Link>
-                  <button
-                    onClick={async () => {
-                      await markPlannedDone(p.id)
-                      setAllPlanned((prev) => prev.filter((x) => x.id !== p.id))
-                    }}
-                    className="text-[11px] text-muted active:scale-95"
-                  >
-                    Feito
-                  </button>
+                  {!p.done && (
+                    <button
+                      onClick={async () => {
+                        await markPlannedDone(p.id)
+                        setAllPlanned((prev) => prev.map((x) => x.id === p.id ? { ...x, done: true } : x))
+                        playCheck()
+                      }}
+                      className="text-[11px] text-muted active:scale-95"
+                    >
+                      Feito
+                    </button>
+                  )}
                 </div>
               )
             })}
