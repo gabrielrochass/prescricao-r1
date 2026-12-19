@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { CalendarClock, ChevronRight } from "lucide-react"
+import { CalendarClock, ChevronRight, Eye } from "lucide-react"
 import { BottomSheet } from "@/components/mr1/bottom-sheet"
 import { Dial } from "@/components/mr1/dial"
 import { BandTag } from "@/components/mr1/band-tag"
@@ -54,7 +54,8 @@ export default function HojePage() {
   const [allLessons, setAllLessons] = useState<GradeLesson[]>([])
   const [trackedIds, setTrackedIds] = useState<string[]>([])
   const [questionsToday, setQuestionsToday] = useState(0)
-  const [showQBreakdown, setShowQBreakdown] = useState(false)
+  const [chartDay, setChartDay] = useState<string | null>(null)
+  const [showDayDetail, setShowDayDetail] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const clientToday = useToday()
@@ -135,17 +136,17 @@ export default function HojePage() {
     })
   }, [subjects, today])
 
-  const questionBreakdown = useMemo(() => {
-    if (!today) return []
-    return subjects
-      .map((s) => {
-        const todayLogs = (s.logs ?? []).filter((l) => l.logged_on === today)
-        const total = todayLogs.reduce((sum, l) => sum + l.questions_done, 0)
-        return { name: s.name, total }
-      })
-      .filter((x) => x.total > 0)
-      .sort((a, b) => b.total - a.total)
-  }, [subjects, today])
+  const activeDay = chartDay ?? today ?? ""
+  const dayDetailLogs = useMemo(() => {
+    if (!activeDay) return []
+    return subjects.flatMap((s) =>
+      (s.logs ?? [])
+        .filter((l) => l.logged_on === activeDay)
+        .map((l) => ({ ...l, subjectName: s.name })),
+    )
+  }, [subjects, activeDay])
+  const dayQuestions = dayDetailLogs.reduce((s, l) => s + l.questions_done, 0)
+  const dayCorrect = dayDetailLogs.reduce((s, l) => s + l.questions_correct, 0)
 
   const weekReviews = useMemo(() => {
     if (!today) return []
@@ -181,47 +182,48 @@ export default function HojePage() {
         <div className="flex items-center justify-between">
           <div className="flex-1">
             <div className="flex items-baseline justify-between mb-1">
-              <span className="text-[13px] font-semibold">Questões hoje</span>
-              <button
-                onClick={() => setShowQBreakdown((v) => !v)}
-                className={`mono text-xs font-semibold active:opacity-70 ${questionsToday >= dailyGoal ? "text-trace" : "text-muted"}`}
-              >
-                {questionsToday} de {dailyGoal}
-              </button>
+              <span className="text-[13px] font-semibold">
+                {chartDay ? `Questões de ${dayMonth(chartDay)}` : "Questões hoje"}
+              </span>
+              <div className="flex items-center gap-2">
+                {dayQuestions > 0 && (
+                  <button
+                    onClick={() => setShowDayDetail(true)}
+                    className="text-muted active:opacity-70"
+                    aria-label="Ver detalhes"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button
+                  onClick={() => setEditingGoal(true)}
+                  className={`mono text-xs font-semibold active:opacity-70 ${(chartDay ? dayQuestions : questionsToday) >= dailyGoal ? "text-trace" : "text-muted"}`}
+                >
+                  {chartDay ? dayQuestions : questionsToday} de {dailyGoal}
+                </button>
+              </div>
             </div>
             <div className="h-[5px] overflow-hidden rounded-full bg-line">
               <i
                 className="block h-full rounded-full transition-all"
                 style={{
-                  width: `${dailyGoal ? Math.min(100, Math.round((questionsToday / dailyGoal) * 100)) : 0}%`,
-                  background: questionsToday >= dailyGoal ? "var(--trace)" : "var(--muted)",
+                  width: `${dailyGoal ? Math.min(100, Math.round(((chartDay ? dayQuestions : questionsToday) / dailyGoal) * 100)) : 0}%`,
+                  background: (chartDay ? dayQuestions : questionsToday) >= dailyGoal ? "var(--trace)" : "var(--muted)",
                 }}
               />
             </div>
-            {questionsToday >= dailyGoal && dailyGoal > 0 && (
+            {!chartDay && questionsToday >= dailyGoal && dailyGoal > 0 && (
               <span className="animate-rise mt-1.5 inline-block rounded-full bg-trace-soft px-2 py-0.5 text-[10px] font-semibold text-trace">
                 Meta batida!
               </span>
             )}
-            {showQBreakdown && (
-              <div className="mt-2 pt-2 border-t border-line">
-                {questionBreakdown.length === 0 ? (
-                  <p className="text-[11px] text-muted">Nenhuma questão registrada hoje.</p>
-                ) : (
-                  questionBreakdown.map((item) => (
-                    <div key={item.name} className="flex justify-between py-1">
-                      <span className="text-[12px] truncate flex-1 mr-2">{item.name}</span>
-                      <span className="mono text-[12px] font-semibold text-muted shrink-0">{item.total}q</span>
-                    </div>
-                  ))
-                )}
-                <button
-                  onClick={() => setEditingGoal(true)}
-                  className="mt-2 text-[11px] font-semibold text-trace"
-                >
-                  Editar meta
-                </button>
-              </div>
+            {chartDay && (
+              <button
+                onClick={() => setChartDay(null)}
+                className="mt-1.5 text-[11px] font-semibold text-trace"
+              >
+                Voltar para hoje
+              </button>
             )}
           </div>
           {/* Streak */}
@@ -241,30 +243,43 @@ export default function HojePage() {
           <div className="mt-3 pt-3 border-t border-line">
             <p className="text-[10px] font-semibold text-muted mb-2">Acerto por dia</p>
             <div className="flex items-end gap-1 h-[32px]">
-              {recentAccuracy.map((val, i) => (
-                <div key={i} className="flex-1 flex flex-col items-center">
-                  {val !== null && (
-                    <span className="mono text-[8px] font-semibold text-muted mb-0.5">{val}%</span>
-                  )}
-                  <div
-                    className="w-full rounded-sm"
-                    style={{
-                      height: val !== null ? `${Math.max(4, (val / 100) * 20)}px` : "2px",
-                      background: val !== null
-                        ? val >= 80 ? "var(--trace)" : val >= 60 ? "var(--hold)" : "var(--down)"
-                        : "var(--line)",
-                      opacity: val !== null ? 1 : 0.25,
-                    }}
-                  />
-                </div>
-              ))}
+              {recentAccuracy.map((val, i) => {
+                const barDay = shiftISO(today!, -(6 - i))
+                const isActive = chartDay === barDay
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setChartDay(barDay === today ? null : isActive ? null : barDay)}
+                    className={`flex-1 flex flex-col items-center rounded-sm ${isActive ? "ring-1 ring-trace" : ""}`}
+                  >
+                    {val !== null && (
+                      <span className="mono text-[8px] font-semibold text-muted mb-0.5">{val}%</span>
+                    )}
+                    <div
+                      className="w-full rounded-sm"
+                      style={{
+                        height: val !== null ? `${Math.max(4, (val / 100) * 20)}px` : "2px",
+                        background: val !== null
+                          ? val >= 80 ? "var(--trace)" : val >= 60 ? "var(--hold)" : "var(--down)"
+                          : "var(--line)",
+                        opacity: val !== null ? 1 : 0.25,
+                      }}
+                    />
+                  </button>
+                )
+              })}
             </div>
             <div className="flex gap-1 mt-1">
-              {recentAccuracy.map((_, i) => (
-                <span key={i} className="flex-1 text-center text-[8px] text-muted">
-                  {weekdayShort(shiftISO(today!, -(6 - i)))}
-                </span>
-              ))}
+              {recentAccuracy.map((_, i) => {
+                const barDay = shiftISO(today!, -(6 - i))
+                const isActive = chartDay === barDay
+                return (
+                  <span key={i} className={`flex-1 text-center text-[8px] ${isActive ? "font-bold text-trace" : "text-muted"}`}>
+                    {weekdayShort(barDay)}
+                  </span>
+                )
+              })}
             </div>
           </div>
         )}
@@ -519,6 +534,39 @@ export default function HojePage() {
                   })}
               </div>
             </div>
+          )}
+        </BottomSheet>
+      )}
+
+      {showDayDetail && (
+        <BottomSheet
+          title={chartDay ? `Questões de ${dayMonth(chartDay)}` : "Questões de hoje"}
+          onClose={() => setShowDayDetail(false)}
+        >
+          {dayDetailLogs.length === 0 ? (
+            <p className="text-[13px] text-muted py-4">Nenhuma questão registrada neste dia.</p>
+          ) : (
+            <>
+              <div className="flex items-baseline gap-3 mb-4">
+                <span className="mono text-[28px] font-semibold">{dayQuestions}</span>
+                <span className="text-[13px] text-muted">
+                  questões, {dayCorrect} acertos ({dayQuestions > 0 ? Math.round((dayCorrect / dayQuestions) * 100) : 0}%)
+                </span>
+              </div>
+              <div className="panel overflow-hidden">
+                {dayDetailLogs.map((log, i) => (
+                  <div key={log.id} className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? "hairline" : ""}`}>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[14px] font-semibold truncate">{log.subjectName}</span>
+                      <span className="text-[11px] text-muted">
+                        {log.questions_correct} de {log.questions_done} questões
+                      </span>
+                    </span>
+                    <BandTag index={bandIndex(rule.level, log.accuracy)}>{log.accuracy}%</BandTag>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </BottomSheet>
       )}
