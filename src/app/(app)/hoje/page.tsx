@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { CalendarClock, ChevronRight, Eye } from "lucide-react"
+import { CalendarClock, ChevronRight, Eye, MoreHorizontal, Trash2 } from "lucide-react"
 import { BottomSheet } from "@/components/mr1/bottom-sheet"
-import { Dial } from "@/components/mr1/dial"
 import { BandTag } from "@/components/mr1/band-tag"
-import { getSubjects, getTrackedLessonIds, getDailyGoal, setDailyGoal as saveDailyGoal, getQuestionsOnDate, lastLogOf, moveReviewDate, statusOf } from "@/lib/db/subjects"
+import { getSubjects, getTrackedLessonIds, getDailyGoal, getQuestionsOnDate, lastLogOf, moveReviewDate, statusOf } from "@/lib/db/subjects"
 import { getGradeLessons, getNextSuggestions } from "@/lib/db/grade-lessons"
 import { Search } from "lucide-react"
-import { getPlannedStudies, markPlannedDone, planStudy, type PlannedStudy } from "@/lib/db/planned-studies"
+import { getPlannedStudies, markPlannedDone, deletePlanned, updatePlanned, planStudy, type PlannedStudy } from "@/lib/db/planned-studies"
 import { CalendarPlus } from "lucide-react"
 import type { GradeLesson } from "@/lib/types"
 import { FALLBACK_NAME, getDisplayName, getRule } from "@/lib/db/rule"
@@ -33,7 +32,6 @@ export default function HojePage() {
   const [suggestions, setSuggestions] = useState<GradeLesson[]>([])
   const [allPlanned, setAllPlanned] = useState<PlannedStudy[]>([])
   const [dailyGoal, setDailyGoal] = useState(30)
-  const [editingGoal, setEditingGoal] = useState(false)
   const [planSheet, setPlanSheet] = useState(false)
   const [planningLesson, setPlanningLesson] = useState<GradeLesson | null>(null)
   const [planDate, setPlanDate] = useState("")
@@ -44,6 +42,8 @@ export default function HojePage() {
   const [questionsToday, setQuestionsToday] = useState(0)
   const [chartDay, setChartDay] = useState<string | null>(null)
   const [showDayDetail, setShowDayDetail] = useState(false)
+  const [editingPlanned, setEditingPlanned] = useState<string | null>(null)
+  const [editPlannedDate, setEditPlannedDate] = useState("")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const clientToday = useToday()
@@ -216,12 +216,12 @@ export default function HojePage() {
                     <Eye className="h-3.5 w-3.5" />
                   </button>
                 )}
-                <button
-                  onClick={() => setEditingGoal(true)}
+                <Link
+                  href="/regua"
                   className={`mono text-xs font-semibold active:opacity-70 ${(chartDay ? dayQuestions : questionsToday) >= dailyGoal ? "text-trace" : "text-muted"}`}
                 >
                   {chartDay ? dayQuestions : questionsToday} de {dailyGoal}
-                </button>
+                </Link>
               </div>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-line">
@@ -342,38 +342,83 @@ export default function HojePage() {
                 )
               }
               const p = item.planned
+              const isEditingP = editingPlanned === p.id
               return (
-                <div key={p.id} className={`flex items-center gap-3 px-4 py-3.5 transition-opacity duration-300 ${i > 0 ? "hairline" : ""} ${p.done ? "opacity-50" : ""}`}>
-                  {p.done ? (
-                    <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-trace">
-                      <circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                      <path d="M6 10.5l2.5 2.5 5.5-5.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  ) : (
-                    <span className="h-2 w-2 rounded-full bg-hold shrink-0" />
-                  )}
-                  <Link
-                    href={p.done ? "#" : `/registrar${p.grade_lesson_id ? `?lesson=${p.grade_lesson_id}` : ""}`}
-                    className="flex-1 min-w-0"
-                  >
-                    <span className={`block text-[14px] font-semibold truncate ${p.done ? "line-through" : ""}`}>{p.name}</span>
-                    <span className={`text-[11px] ${p.done ? "text-muted" : "text-hold"}`}>
-                      {p.done
-                        ? "Feito hoje"
-                        : `Estudo · ${weekdayShort(p.planned_date)} ${dayMonth(p.planned_date)}`}
-                    </span>
-                  </Link>
-                  {!p.done && (
-                    <button
-                      onClick={async () => {
-                        await markPlannedDone(p.id)
-                        setAllPlanned((prev) => prev.map((x) => x.id === p.id ? { ...x, done: true } : x))
-                        playCheck()
-                      }}
-                      className="text-[11px] text-muted active:scale-95"
+                <div key={p.id} className={`px-4 py-3.5 transition-opacity duration-300 ${i > 0 ? "hairline" : ""} ${p.done ? "opacity-50" : ""}`}>
+                  <div className="flex items-center gap-3">
+                    {p.done ? (
+                      <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-trace">
+                        <circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                        <path d="M6 10.5l2.5 2.5 5.5-5.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    ) : (
+                      <span className="h-2 w-2 rounded-full bg-hold shrink-0" />
+                    )}
+                    <Link
+                      href={p.done ? "#" : `/registrar${p.grade_lesson_id ? `?lesson=${p.grade_lesson_id}` : ""}`}
+                      className="flex-1 min-w-0"
                     >
-                      Feito
-                    </button>
+                      <span className={`block text-[15px] font-semibold truncate ${p.done ? "line-through" : ""}`}>{p.name}</span>
+                      <span className={`text-[11px] ${p.done ? "text-muted" : "text-hold"}`}>
+                        {p.done
+                          ? "Feito hoje"
+                          : `Estudo · ${weekdayShort(p.planned_date)} ${dayMonth(p.planned_date)}`}
+                      </span>
+                    </Link>
+                    {!p.done && (
+                      <>
+                        <button
+                          onClick={async () => {
+                            await markPlannedDone(p.id)
+                            setAllPlanned((prev) => prev.map((x) => x.id === p.id ? { ...x, done: true } : x))
+                            playCheck()
+                          }}
+                          className="text-[11px] text-muted active:scale-95"
+                        >
+                          Feito
+                        </button>
+                        <button
+                          onClick={() => { setEditingPlanned(isEditingP ? null : p.id); setEditPlannedDate(p.planned_date) }}
+                          className="p-1 text-muted active:scale-95"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  {isEditingP && (
+                    <div className="mt-2 flex items-center gap-2">
+                      <CalendarClock className="h-4 w-4 text-muted shrink-0" />
+                      <input
+                        type="date"
+                        value={editPlannedDate}
+                        onChange={(e) => setEditPlannedDate(e.target.value)}
+                        className="flex-1 text-[13px] bg-transparent border border-line rounded-lg px-2 py-1.5"
+                      />
+                      <button
+                        onClick={async () => {
+                          if (!editPlannedDate) return
+                          const updated = await updatePlanned(p.id, { planned_date: editPlannedDate })
+                          setAllPlanned((prev) => prev.map((x) => x.id === p.id ? updated : x))
+                          setEditingPlanned(null)
+                        }}
+                        disabled={!editPlannedDate}
+                        className="text-[12px] font-semibold text-white bg-trace rounded-lg px-3 py-1.5 disabled:opacity-40 active:scale-95"
+                      >
+                        OK
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (!confirm("Excluir este estudo programado?")) return
+                          await deletePlanned(p.id)
+                          setAllPlanned((prev) => prev.filter((x) => x.id !== p.id))
+                          setEditingPlanned(null)
+                        }}
+                        className="p-1.5 text-down active:scale-95"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   )}
                 </div>
               )
@@ -553,23 +598,6 @@ export default function HojePage() {
         </BottomSheet>
       )}
 
-      {editingGoal && (
-        <BottomSheet title="Meta diária" onClose={async () => { setEditingGoal(false); await saveDailyGoal(dailyGoal) }}>
-          <p className="text-[13px] text-muted mb-4">Quantas questões por dia você quer fazer?</p>
-          <Dial
-            label="Questões por dia"
-            value={dailyGoal}
-            onChange={(d) => setDailyGoal(Math.max(5, Math.min(200, dailyGoal + d * 5)))}
-          />
-          <button
-            type="button"
-            onClick={async () => { setEditingGoal(false); await saveDailyGoal(dailyGoal) }}
-            className="mt-6 w-full rounded-xl bg-trace py-3 text-[15px] font-semibold text-white active:scale-[0.98]"
-          >
-            Salvar
-          </button>
-        </BottomSheet>
-      )}
     </div>
   )
 }

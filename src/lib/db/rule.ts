@@ -32,3 +32,19 @@ export async function getDisplayName(): Promise<string> {
   if (error || !data || !data.display_name) return FALLBACK_NAME
   return data.display_name
 }
+
+export async function setDisplayName(name: string): Promise<void> {
+  const { error } = await getSupabase()
+    .from('users')
+    .update({ display_name: name, updated_at: new Date().toISOString() })
+    .eq('id', DEFAULT_USER_ID)
+  if (error) throw error
+}
+
+export async function setRuleQuestions(n: number): Promise<void> {
+  const { error } = await getSupabase()
+    .from('users')
+    .update({ rule_questions: n, updated_at: new Date().toISOString() })
+    .eq('id', DEFAULT_USER_ID)
+  if (error) throw error
+}

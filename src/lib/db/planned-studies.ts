@@ -58,6 +58,17 @@ export async function planStudy(params: {
   return data
 }
 
+export async function updatePlanned(id: string, fields: { name?: string; planned_date?: string }): Promise<PlannedStudy> {
+  const { data, error } = await getSupabase()
+    .from('planned_studies')
+    .update(fields)
+    .eq('id', id)
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
+
 export async function markPlannedDone(id: string): Promise<void> {
   const { error } = await getSupabase()
     .from('planned_studies')

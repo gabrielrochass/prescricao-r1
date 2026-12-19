@@ -305,9 +305,36 @@ export async function deleteLog(logId: string, subjectId: string, rule: Rule): P
   return getSubject(subjectId)
 }
 
-/** Editar data de um log e recalcular subject. */
-export async function updateLogDate(logId: string, newDate: string, subjectId: string, rule: Rule): Promise<Subject | null> {
-  const { error } = await getSupabase().from('study_logs').update({ logged_on: newDate }).eq('id', logId)
+/** Editar nome e/ou area de um subject. */
+export async function updateSubject(id: string, name: string, bigArea: string | null): Promise<Subject> {
+  const { data, error } = await getSupabase()
+    .from('subjects')
+    .update({ name, big_area: bigArea, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select(SELECT)
+    .single()
+  if (error) throw error
+  return sortLogs(data as Subject)
+}
+
+/** Editar campos de um log e recalcular subject. */
+export async function updateLog(
+  logId: string,
+  fields: { logged_on?: string; questions_done?: number; questions_correct?: number },
+  subjectId: string,
+  rule: Rule,
+): Promise<Subject | null> {
+  const updates: Record<string, unknown> = {}
+  if (fields.logged_on !== undefined) updates.logged_on = fields.logged_on
+  if (fields.questions_done !== undefined) updates.questions_done = fields.questions_done
+  if (fields.questions_correct !== undefined) updates.questions_correct = fields.questions_correct
+  if (fields.questions_done !== undefined || fields.questions_correct !== undefined) {
+    const done = fields.questions_done ?? 0
+    const correct = fields.questions_correct ?? 0
+    updates.accuracy = done > 0 ? Math.round((correct / done) * 100) : 0
+  }
+
+  const { error } = await getSupabase().from('study_logs').update(updates).eq('id', logId)
   if (error) throw error
 
   const subject = await getSubject(subjectId)
@@ -326,4 +353,9 @@ export async function updateLogDate(logId: string, newDate: string, subjectId: s
   }
 
   return getSubject(subjectId)
+}
+
+/** @deprecated Use updateLog instead */
+export async function updateLogDate(logId: string, newDate: string, subjectId: string, rule: Rule): Promise<Subject | null> {
+  return updateLog(logId, { logged_on: newDate }, subjectId, rule)
 }

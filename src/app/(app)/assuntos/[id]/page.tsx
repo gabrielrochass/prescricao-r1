@@ -3,12 +3,12 @@
 import { Suspense, useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft, MoreHorizontal, Trash2, CalendarClock } from "lucide-react"
+import { ArrowLeft, MoreHorizontal, Pencil, Trash2, CalendarClock } from "lucide-react"
 import { BandTag } from "@/components/mr1/band-tag"
 import { Gauge } from "@/components/mr1/gauge"
 import { Spark } from "@/components/mr1/spark"
 import { getRule } from "@/lib/db/rule"
-import { clearShift, deleteLog, deleteSubject, getSubject, lastLogOf, updateLogDate } from "@/lib/db/subjects"
+import { clearShift, deleteLog, deleteSubject, getSubject, lastLogOf, updateLog, updateSubject } from "@/lib/db/subjects"
 import {
   bandIndex,
   bandRange,
@@ -42,8 +42,13 @@ function Assunto() {
   const [rule, setRule] = useState<Rule>(DEFAULT_RULE)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [editingLog, setEditingLog] = useState<string | null>(null) // log id being edited
+  const [editingLog, setEditingLog] = useState<string | null>(null)
   const [editDate, setEditDate] = useState("")
+  const [editDone, setEditDone] = useState(0)
+  const [editCorrect, setEditCorrect] = useState(0)
+  const [editingSubject, setEditingSubject] = useState(false)
+  const [editName, setEditName] = useState("")
+  const [editArea, setEditArea] = useState("")
 
   useEffect(() => {
     let active = true
@@ -98,13 +103,56 @@ function Assunto() {
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-semibold tracking-[-0.025em]">{subject.name}</h1>
-          <p className="text-xs text-muted">
-            {[subject.big_area, subject.source === "grade" ? "aula da grade" : "estudo livre"]
-              .filter(Boolean)
-              .join(", ")}
-          </p>
+          {editingSubject ? (
+            <div className="flex flex-col gap-2">
+              <input
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="text-xl font-semibold tracking-[-0.025em] bg-transparent border-b border-line outline-none pb-1"
+                autoFocus
+              />
+              <input
+                value={editArea}
+                onChange={(e) => setEditArea(e.target.value)}
+                placeholder="Área (ex: Cirurgia)"
+                className="text-xs text-muted bg-transparent border-b border-line outline-none pb-1"
+              />
+              <div className="flex gap-2 mt-1">
+                <button
+                  onClick={async () => {
+                    if (!editName.trim()) return
+                    const updated = await updateSubject(subject.id, editName.trim(), editArea.trim() || null)
+                    setSubject(updated)
+                    setEditingSubject(false)
+                  }}
+                  className="text-[11px] font-semibold text-trace"
+                >
+                  Salvar
+                </button>
+                <button onClick={() => setEditingSubject(false)} className="text-[11px] text-muted">
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <h1 className="truncate text-xl font-semibold tracking-[-0.025em]">{subject.name}</h1>
+              <p className="text-xs text-muted">
+                {[subject.big_area, subject.source === "grade" ? "aula da grade" : "estudo livre"]
+                  .filter(Boolean)
+                  .join(", ")}
+              </p>
+            </>
+          )}
         </div>
+        {!editingSubject && (
+          <button
+            onClick={() => { setEditName(subject.name); setEditArea(subject.big_area ?? ""); setEditingSubject(true) }}
+            className="pt-1 text-muted"
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       <section className="panel p-4">
@@ -195,47 +243,85 @@ function Assunto() {
                       {outcome === "up" ? "espaçou" : outcome === "keep" ? "manteve" : "aproximou"}
                     </BandTag>
                     <button
-                      onClick={() => { setEditingLog(isEditing ? null : log.id); setEditDate(log.logged_on) }}
+                      onClick={() => {
+                        if (isEditing) { setEditingLog(null); return }
+                        setEditingLog(log.id)
+                        setEditDate(log.logged_on)
+                        setEditDone(log.questions_done)
+                        setEditCorrect(log.questions_correct)
+                      }}
                       className="p-1 text-muted active:scale-95"
                     >
                       <MoreHorizontal className="h-4 w-4" />
                     </button>
                   </div>
                   {isEditing && (
-                    <div className="mt-2 flex items-center gap-2">
-                      <label className="flex-1 flex items-center gap-2 rounded-lg border border-line px-2 py-1.5 cursor-pointer">
-                        <CalendarClock className="h-3.5 w-3.5 text-muted" />
-                        <input
-                          type="date"
-                          value={editDate}
-                          onChange={e => setEditDate(e.target.value)}
-                          className="text-[12px] bg-transparent border-none flex-1"
-                        />
-                      </label>
-                      <button
-                        onClick={async () => {
-                          if (!subject || !editDate) return
-                          const updated = await updateLogDate(log.id, editDate, subject.id, rule)
-                          if (updated) setSubject(updated)
-                          setEditingLog(null)
-                        }}
-                        className="text-[11px] font-semibold text-trace active:scale-95 px-2 py-1.5"
-                      >
-                        Salvar
-                      </button>
-                      <button
-                        onClick={async () => {
-                          if (!subject) return
-                          if (!confirm("Excluir este registro?")) return
-                          const updated = await deleteLog(log.id, subject.id, rule)
-                          if (updated) setSubject(updated)
-                          else router.push("/assuntos")
-                          setEditingLog(null)
-                        }}
-                        className="p-1.5 text-down active:scale-95"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                    <div className="mt-2 flex flex-col gap-2">
+                      <div className="flex gap-2">
+                        <label className="flex-1 flex items-center gap-2 rounded-lg border border-line px-2 py-1.5 cursor-pointer">
+                          <CalendarClock className="h-3.5 w-3.5 text-muted shrink-0" />
+                          <input
+                            type="date"
+                            value={editDate}
+                            onChange={e => setEditDate(e.target.value)}
+                            className="text-[12px] bg-transparent border-none flex-1"
+                          />
+                        </label>
+                      </div>
+                      <div className="flex gap-2">
+                        <label className="flex-1 flex items-center gap-2 rounded-lg border border-line px-2 py-1.5">
+                          <span className="text-[11px] text-muted shrink-0">Feitas</span>
+                          <input
+                            type="number"
+                            value={editDone}
+                            min={1}
+                            onChange={e => { const v = Number(e.target.value); setEditDone(v); setEditCorrect(c => Math.min(c, v)) }}
+                            className="mono text-[12px] bg-transparent border-none flex-1 text-right w-12"
+                          />
+                        </label>
+                        <label className="flex-1 flex items-center gap-2 rounded-lg border border-line px-2 py-1.5">
+                          <span className="text-[11px] text-muted shrink-0">Acertos</span>
+                          <input
+                            type="number"
+                            value={editCorrect}
+                            min={0}
+                            max={editDone}
+                            onChange={e => setEditCorrect(Math.min(Number(e.target.value), editDone))}
+                            className="mono text-[12px] bg-transparent border-none flex-1 text-right w-12"
+                          />
+                        </label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={async () => {
+                            if (!subject || !editDate || editDone < 1) return
+                            const updated = await updateLog(log.id, {
+                              logged_on: editDate,
+                              questions_done: editDone,
+                              questions_correct: Math.min(editCorrect, editDone),
+                            }, subject.id, rule)
+                            if (updated) setSubject(updated)
+                            setEditingLog(null)
+                          }}
+                          className="text-[11px] font-semibold text-trace active:scale-95 px-2 py-1.5"
+                        >
+                          Salvar
+                        </button>
+                        <div className="flex-1" />
+                        <button
+                          onClick={async () => {
+                            if (!subject) return
+                            if (!confirm("Excluir este registro?")) return
+                            const updated = await deleteLog(log.id, subject.id, rule)
+                            if (updated) setSubject(updated)
+                            else router.push("/assuntos")
+                            setEditingLog(null)
+                          }}
+                          className="p-1.5 text-down active:scale-95"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>

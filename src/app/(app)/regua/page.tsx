@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Check } from "lucide-react"
 import { BandTag } from "@/components/mr1/band-tag"
-import { getRule, setRuleLevel } from "@/lib/db/rule"
+import { getRule, getDisplayName, setRuleLevel, setDisplayName, setRuleQuestions, FALLBACK_NAME } from "@/lib/db/rule"
 import { getDailyGoal, setDailyGoal, recalcAll } from "@/lib/db/subjects"
 import {
   LEVELS,
@@ -25,10 +25,11 @@ export default function ReguaPage() {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [goal, setGoal] = useState(30)
+  const [displayName, setName] = useState(FALLBACK_NAME)
 
   useEffect(() => {
-    Promise.all([getRule(), getDailyGoal()])
-      .then(([r, g]) => { setRule(r); setGoal(g); setLoading(false) })
+    Promise.all([getRule(), getDailyGoal(), getDisplayName()])
+      .then(([r, g, n]) => { setRule(r); setGoal(g); setName(n); setLoading(false) })
       .catch((e: unknown) => { setError(errorMessage(e)); setLoading(false) })
   }, [])
 
@@ -56,6 +57,23 @@ export default function ReguaPage() {
           ficou provada por mais tempo.
         </p>
       </header>
+
+      {/* Display name */}
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+          Seu nome
+        </p>
+        <p className="mt-1 mb-3 text-xs text-muted">Como o app te cumprimenta na tela inicial.</p>
+        <div className="panel flex items-center px-4 py-3">
+          <input
+            value={displayName}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={async () => { if (displayName.trim()) await setDisplayName(displayName.trim()) }}
+            className="flex-1 text-[15px] font-semibold bg-transparent outline-none"
+            placeholder="Seu nome"
+          />
+        </div>
+      </section>
 
       {/* Band table — same layout as RuleSheet */}
       <section>
@@ -143,6 +161,28 @@ export default function ReguaPage() {
               </button>
             )
           })}
+        </div>
+      </section>
+
+      {/* Questions per session */}
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+          Questões por revisão
+        </p>
+        <p className="mt-1 mb-3 text-xs text-muted">Quantas questões fazer em cada bloco de revisão.</p>
+        <div className="panel flex items-center justify-between px-4 py-3">
+          <span className="text-[13px]">Questões</span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={async () => { const n = Math.max(5, rule.questions - 5); setRule(r => ({ ...r, questions: n })); await setRuleQuestions(n) }}
+              className="h-8 w-8 rounded-lg border border-line flex items-center justify-center active:scale-95"
+            >−</button>
+            <span className="mono text-[15px] font-semibold w-8 text-center">{rule.questions}</span>
+            <button
+              onClick={async () => { const n = Math.min(50, rule.questions + 5); setRule(r => ({ ...r, questions: n })); await setRuleQuestions(n) }}
+              className="h-8 w-8 rounded-lg border border-line flex items-center justify-center active:scale-95"
+            >+</button>
+          </div>
         </div>
       </section>
 
