@@ -350,7 +350,7 @@ export default function HojePage() {
                   >
                     <span className="block text-[14px] font-semibold truncate">{p.name}</span>
                     <span className="text-[11px] text-hold">
-                      Estudo, {weekdayShort(p.planned_date)} {dayMonth(p.planned_date)}
+                      Estudo · {weekdayShort(p.planned_date)} {dayMonth(p.planned_date)}
                     </span>
                   </Link>
                   <button
@@ -655,7 +655,7 @@ function WeekReviewRow({
           <span className="mt-0.5 block truncate text-xs text-muted">
             {doneToday
               ? "Feito hoje"
-              : `Revisão, ${subject.next_date === today ? "hoje" : `${weekdayShort(subject.next_date)} ${dayMonth(subject.next_date)}`}`}
+              : `Revisão · ${subject.next_date === today ? "hoje" : `${weekdayShort(subject.next_date)} ${dayMonth(subject.next_date)}`}`}
           </span>
         </Link>
         {last && <BandTag index={bandIndex(rule.level, last.accuracy)}>{last.accuracy}%</BandTag>}
