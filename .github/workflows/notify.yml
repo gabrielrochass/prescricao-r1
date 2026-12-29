@@ -1,0 +1,20 @@
+name: Push Notifications
+
+on:
+  schedule:
+    - cron: '*/30 9-23,0-1 * * *'
+  workflow_dispatch:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger notification check
+        run: |
+          response=$(curl -s -o /dev/null -w "%{http_code}" \
+            "${{ secrets.APP_URL }}/api/notify" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}")
+          echo "HTTP status: $response"
+          if [ "$response" -ne 200 ]; then
+            echo "::warning::Notify endpoint returned $response"
+          fi

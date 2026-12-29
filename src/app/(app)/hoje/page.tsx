@@ -16,6 +16,8 @@ import { bandIndex, DEFAULT_RULE, type Rule } from "@/lib/engine/review-rule"
 import type { Subject } from "@/lib/types"
 import { LoadError, errorMessage } from "@/components/mr1/load-error"
 import { playCheck } from "@/lib/sounds"
+import { notifyLocal } from "@/lib/notifications"
+import { verseByTheme, formatVerse } from "@/lib/verses"
 import { useToday } from "@/lib/use-today"
 import {
   dayMonth,
@@ -82,6 +84,15 @@ export default function HojePage() {
       active = false
     }
   }, [fetchAll])
+
+  const [metaNotified, setMetaNotified] = useState(false)
+
+  useEffect(() => {
+    if (metaNotified || questionsToday < dailyGoal || dailyGoal === 0) return
+    setMetaNotified(true)
+    const v = verseByTheme('conquista', todayISO())
+    notifyLocal('Meta batida!', `${questionsToday} questões hoje!\n\n${formatVerse(v)}`)
+  }, [questionsToday, dailyGoal, metaNotified])
 
   const today = clientToday
 

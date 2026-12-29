@@ -1,9 +1,12 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Check } from "lucide-react"
+import { Bell, BellOff, Check } from "lucide-react"
 import { BandTag } from "@/components/mr1/band-tag"
-import { getRule, getDisplayName, setRuleLevel, setDisplayName, setRuleQuestions, FALLBACK_NAME } from "@/lib/db/rule"
+import { getRule, getDisplayName, setRuleLevel, setDisplayName, setRuleQuestions, getNotificationSettings, setNotificationsEnabled, FALLBACK_NAME } from "@/lib/db/rule"
+import { subscribePush, unsubscribePush, notifyLocal } from "@/lib/notifications"
+import { verseByTheme, formatVerse } from "@/lib/verses"
+import { todayISO } from "@/lib/dates"
 import { getDailyGoal, setDailyGoal, recalcAll } from "@/lib/db/subjects"
 import {
   LEVELS,
@@ -26,10 +29,13 @@ export default function ReguaPage() {
   const [saving, setSaving] = useState(false)
   const [goal, setGoal] = useState(30)
   const [displayName, setName] = useState(FALLBACK_NAME)
+  const [notifEnabled, setNotifEnabled] = useState(false)
+  const [notifLoading, setNotifLoading] = useState(false)
+  const [testingSent, setTestingSent] = useState(false)
 
   useEffect(() => {
-    Promise.all([getRule(), getDailyGoal(), getDisplayName()])
-      .then(([r, g, n]) => { setRule(r); setGoal(g); setName(n); setLoading(false) })
+    Promise.all([getRule(), getDailyGoal(), getDisplayName(), getNotificationSettings()])
+      .then(([r, g, n, ns]) => { setRule(r); setGoal(g); setName(n); setNotifEnabled(ns.enabled); setLoading(false) })
       .catch((e: unknown) => { setError(errorMessage(e)); setLoading(false) })
   }, [])
 
@@ -205,6 +211,70 @@ export default function ReguaPage() {
               className="h-8 w-8 rounded-lg border border-line flex items-center justify-center active:scale-95"
             >+</button>
           </div>
+        </div>
+      </section>
+
+      {/* Notifications */}
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+          Notificações
+        </p>
+        <p className="mt-1 mb-3 text-xs text-muted">
+          Lembretes de revisão, motivação e versículos da Bíblia.
+        </p>
+        <div className="panel overflow-hidden">
+          <button
+            onClick={async () => {
+              setNotifLoading(true)
+              try {
+                if (notifEnabled) {
+                  await unsubscribePush()
+                  await setNotificationsEnabled(false)
+                  setNotifEnabled(false)
+                } else {
+                  const ok = await subscribePush()
+                  if (ok) {
+                    await setNotificationsEnabled(true)
+                    setNotifEnabled(true)
+                  }
+                }
+              } finally {
+                setNotifLoading(false)
+              }
+            }}
+            disabled={notifLoading}
+            className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
+          >
+            {notifEnabled ? (
+              <Bell className="h-4 w-4 text-trace shrink-0" />
+            ) : (
+              <BellOff className="h-4 w-4 text-muted shrink-0" />
+            )}
+            <span className="flex-1">
+              <span className="block text-sm font-semibold">
+                {notifEnabled ? "Ativas" : "Desativadas"}
+              </span>
+              <span className="text-xs text-muted">
+                {notifLoading ? "Configurando…" : notifEnabled ? "Revisões, streak, motivação" : "Toque para ativar"}
+              </span>
+            </span>
+            <span className={`h-2 w-2 rounded-full ${notifEnabled ? "bg-trace" : "bg-line"}`} />
+          </button>
+          {notifEnabled && (
+            <button
+              onClick={() => {
+                setTestingSent(true)
+                const v = verseByTheme('fe', todayISO())
+                notifyLocal('MR1 — Teste', formatVerse(v))
+                setTimeout(() => setTestingSent(false), 3000)
+              }}
+              className="flex w-full items-center gap-3 px-4 py-3 hairline text-left"
+            >
+              <span className="flex-1 text-sm text-trace font-semibold">
+                {testingSent ? "Enviado!" : "Testar notificação"}
+              </span>
+            </button>
+          )}
         </div>
       </section>
 

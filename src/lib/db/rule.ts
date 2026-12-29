@@ -48,3 +48,21 @@ export async function setRuleQuestions(n: number): Promise<void> {
     .eq('id', DEFAULT_USER_ID)
   if (error) throw error
 }
+
+export async function getNotificationSettings(): Promise<{ enabled: boolean }> {
+  const { data, error } = await getSupabase()
+    .from('users')
+    .select('notifications_enabled')
+    .eq('id', DEFAULT_USER_ID)
+    .single()
+  if (error || !data) return { enabled: false }
+  return { enabled: data.notifications_enabled ?? false }
+}
+
+export async function setNotificationsEnabled(enabled: boolean): Promise<void> {
+  const { error } = await getSupabase()
+    .from('users')
+    .update({ notifications_enabled: enabled, updated_at: new Date().toISOString() })
+    .eq('id', DEFAULT_USER_ID)
+  if (error) throw error
+}
