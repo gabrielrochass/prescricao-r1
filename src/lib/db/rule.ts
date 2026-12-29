@@ -66,3 +66,26 @@ export async function setNotificationsEnabled(enabled: boolean): Promise<void> {
     .eq('id', DEFAULT_USER_ID)
   if (error) throw error
 }
+
+export interface ExamDate {
+  name: string
+  date: string
+}
+
+export async function getExamDates(): Promise<ExamDate[]> {
+  const { data, error } = await getSupabase()
+    .from('users')
+    .select('exam_dates')
+    .eq('id', DEFAULT_USER_ID)
+    .single()
+  if (error || !data) return []
+  return (data.exam_dates as ExamDate[]) ?? []
+}
+
+export async function setExamDates(dates: ExamDate[]): Promise<void> {
+  const { error } = await getSupabase()
+    .from('users')
+    .update({ exam_dates: dates, updated_at: new Date().toISOString() })
+    .eq('id', DEFAULT_USER_ID)
+  if (error) throw error
+}

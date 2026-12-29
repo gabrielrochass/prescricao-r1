@@ -1,9 +1,9 @@
 "use client"
 
-import { Suspense, useEffect, useMemo, useState } from "react"
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Check, ChevronRight, Search } from "lucide-react"
+import { Check, ChevronRight, Pause, Play, RotateCcw, Search, Timer } from "lucide-react"
 import { BottomSheet } from "@/components/mr1/bottom-sheet"
 import { Dial } from "@/components/mr1/dial"
 import { Gauge } from "@/components/mr1/gauge"
@@ -73,6 +73,32 @@ function Registrar() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<{ subject: Subject; result: RuleResult } | null>(null)
   const [sheet, setSheet] = useState<"rule" | "why" | "adjust" | null>(null)
+
+  // Timer
+  const [timerRunning, setTimerRunning] = useState(false)
+  const [timerSeconds, setTimerSeconds] = useState(0)
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const startTimer = useCallback(() => {
+    if (timerRef.current) return
+    setTimerRunning(true)
+    timerRef.current = setInterval(() => setTimerSeconds((s) => s + 1), 1000)
+  }, [])
+
+  const pauseTimer = useCallback(() => {
+    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null }
+    setTimerRunning(false)
+  }, [])
+
+  const resetTimer = useCallback(() => {
+    pauseTimer()
+    setTimerSeconds(0)
+  }, [pauseTimer])
+
+  useEffect(() => () => { if (timerRef.current) clearInterval(timerRef.current) }, [])
+
+  const timerMinutes = Math.floor(timerSeconds / 60)
+  const formatTimer = `${String(Math.floor(timerSeconds / 60)).padStart(2, "0")}:${String(timerSeconds % 60).padStart(2, "0")}`
 
   useEffect(() => {
     let active = true
@@ -154,6 +180,7 @@ function Registrar() {
   async function save() {
     if (!name.trim() || saving) return
     setSaving(true)
+    pauseTimer()
     const result = await saveStudy({
       rule,
       subjectId: subject?.id ?? null,
@@ -165,6 +192,7 @@ function Registrar() {
       correct: onlyWatched ? 0 : correct,
       loggedOn: loggedOn || undefined,
       needsQuestions: onlyWatched,
+      durationMinutes: timerMinutes > 0 ? timerMinutes : undefined,
     })
     setSaved(result)
     playCheck()
@@ -333,6 +361,32 @@ function Registrar() {
           className="text-[13px] font-semibold bg-transparent border-none text-right cursor-pointer"
         />
       </label>
+
+      {/* Timer */}
+      <div className="panel flex items-center justify-between px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Timer className="h-4 w-4 text-muted" />
+          <span className="text-[13px]">Cronômetro</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className={`mono text-[17px] font-semibold tabular-nums ${timerRunning ? "text-trace" : ""}`}>
+            {formatTimer}
+          </span>
+          {timerSeconds > 0 && !timerRunning && (
+            <button onClick={resetTimer} className="p-1 text-muted active:scale-95">
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            onClick={timerRunning ? pauseTimer : startTimer}
+            className={`h-8 w-8 rounded-lg flex items-center justify-center active:scale-95 ${
+              timerRunning ? "bg-hold-soft text-hold" : "bg-trace-soft text-trace"
+            }`}
+          >
+            {timerRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+          </button>
+        </div>
+      </div>
 
       <button
         type="button"

@@ -15,7 +15,7 @@ import { getRule } from "@/lib/db/rule"
 import { bandIndex, DEFAULT_RULE, type Rule } from "@/lib/engine/review-rule"
 import type { Subject } from "@/lib/types"
 import { LoadError, errorMessage } from "@/components/mr1/load-error"
-import { dayMonth, plural } from "@/lib/dates"
+import { dayMonth, plural, shiftISO, weekdayShort } from "@/lib/dates"
 import { useToday } from "@/lib/use-today"
 
 const WEEKDAYS = ["D", "S", "T", "Q", "Q", "S", "S"]
@@ -59,6 +59,17 @@ export default function CalendarioPage() {
     })
     return map
   }, [plannedStudies])
+
+  // Week load: next 7 days with counts
+  const weekLoad = useMemo(() => {
+    if (!today) return []
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = shiftISO(today, i)
+      const reviews = byDate.get(d)?.length ?? 0
+      const planned = plannedByDate.get(d)?.length ?? 0
+      return { date: d, reviews, planned, total: reviews + planned }
+    })
+  }, [today, byDate, plannedByDate])
 
   if (error) return <LoadError message={error} />
   if (loading || !viewMonth || !today)
@@ -167,6 +178,43 @@ export default function CalendarioPage() {
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-trace-soft" /> Hoje</span>
         </div>
       </div>
+
+      {/* Week load */}
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted mb-2.5">
+          Carga da semana
+        </p>
+        <div className="panel p-3">
+          <div className="flex gap-1">
+            {weekLoad.map(({ date, reviews, planned, total }) => {
+              const isToday = date === today
+              return (
+                <button
+                  key={date}
+                  onClick={() => setSelectedDate(date === selectedDate ? null : date)}
+                  className={`flex-1 flex flex-col items-center gap-1 rounded-lg py-2 ${
+                    selectedDate === date ? "bg-trace-soft" : ""
+                  }`}
+                >
+                  <span className={`text-[10px] ${isToday ? "font-bold text-trace" : "text-muted"}`}>
+                    {weekdayShort(date)}
+                  </span>
+                  <span className={`mono text-[15px] font-semibold ${
+                    total === 0 ? "text-muted" : total >= 5 ? "text-down" : ""
+                  }`}>
+                    {total}
+                  </span>
+                  <div className="flex gap-0.5">
+                    {reviews > 0 && <span className="h-1 w-1 rounded-full bg-trace" />}
+                    {planned > 0 && <span className="h-1 w-1 rounded-full bg-hold" />}
+                    {total === 0 && <span className="h-1 w-1" />}
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </section>
 
       {/* Selected day items */}
       {selectedDate && (

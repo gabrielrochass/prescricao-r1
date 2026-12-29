@@ -1,9 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Bell, BellOff, Check } from "lucide-react"
+import { Bell, BellOff, Check, Plus, Trash2 } from "lucide-react"
 import { BandTag } from "@/components/mr1/band-tag"
-import { getRule, getDisplayName, setRuleLevel, setDisplayName, setRuleQuestions, getNotificationSettings, setNotificationsEnabled, FALLBACK_NAME } from "@/lib/db/rule"
+import { getRule, getDisplayName, setRuleLevel, setDisplayName, setRuleQuestions, getNotificationSettings, setNotificationsEnabled, getExamDates, setExamDates, FALLBACK_NAME, type ExamDate } from "@/lib/db/rule"
 import { subscribePush, unsubscribePush, notifyLocal } from "@/lib/notifications"
 import { verseByTheme, formatVerse } from "@/lib/verses"
 import { todayISO } from "@/lib/dates"
@@ -32,10 +32,13 @@ export default function ReguaPage() {
   const [notifEnabled, setNotifEnabled] = useState(false)
   const [notifLoading, setNotifLoading] = useState(false)
   const [testingSent, setTestingSent] = useState(false)
+  const [exams, setExams] = useState<ExamDate[]>([])
+  const [newExamName, setNewExamName] = useState("")
+  const [newExamDate, setNewExamDate] = useState("")
 
   useEffect(() => {
-    Promise.all([getRule(), getDailyGoal(), getDisplayName(), getNotificationSettings()])
-      .then(([r, g, n, ns]) => { setRule(r); setGoal(g); setName(n); setNotifEnabled(ns.enabled); setLoading(false) })
+    Promise.all([getRule(), getDailyGoal(), getDisplayName(), getNotificationSettings(), getExamDates()])
+      .then(([r, g, n, ns, ed]) => { setRule(r); setGoal(g); setName(n); setNotifEnabled(ns.enabled); setExams(ed); setLoading(false) })
       .catch((e: unknown) => { setError(errorMessage(e)); setLoading(false) })
   }, [])
 
@@ -78,6 +81,62 @@ export default function ReguaPage() {
             className="flex-1 text-[15px] font-semibold bg-transparent outline-none"
             placeholder="Seu nome"
           />
+        </div>
+      </section>
+
+      {/* Exam dates */}
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+          Datas das provas
+        </p>
+        <p className="mt-1 mb-3 text-xs text-muted">O countdown aparece na tela inicial.</p>
+        <div className="panel overflow-hidden">
+          {exams.map((exam, i) => (
+            <div key={i} className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? "hairline" : ""}`}>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[14px] font-semibold truncate">{exam.name}</span>
+                <span className="text-[11px] text-muted">{exam.date}</span>
+              </span>
+              <button
+                onClick={async () => {
+                  const next = exams.filter((_, j) => j !== i)
+                  setExams(next)
+                  await setExamDates(next)
+                }}
+                className="p-1 text-muted active:scale-95"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+          <div className={`flex items-center gap-2 px-4 py-3 ${exams.length > 0 ? "hairline" : ""}`}>
+            <input
+              value={newExamName}
+              onChange={(e) => setNewExamName(e.target.value)}
+              placeholder="Nome da prova"
+              className="flex-1 text-[13px] bg-transparent outline-none"
+            />
+            <input
+              type="date"
+              value={newExamDate}
+              onChange={(e) => setNewExamDate(e.target.value)}
+              className="text-[13px] bg-transparent border-none"
+            />
+            <button
+              onClick={async () => {
+                if (!newExamName.trim() || !newExamDate) return
+                const next = [...exams, { name: newExamName.trim(), date: newExamDate }]
+                setExams(next)
+                await setExamDates(next)
+                setNewExamName("")
+                setNewExamDate("")
+              }}
+              disabled={!newExamName.trim() || !newExamDate}
+              className="h-7 w-7 rounded-lg bg-trace flex items-center justify-center text-white disabled:opacity-30 active:scale-95 shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </section>
 

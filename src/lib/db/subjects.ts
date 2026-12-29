@@ -74,8 +74,9 @@ export async function saveStudy(params: {
   gradeLessonId: string | null
   done: number
   correct: number
-  loggedOn?: string // yyyy-MM-dd, defaults to today
-  needsQuestions?: boolean // true when registering lesson without questions
+  loggedOn?: string
+  needsQuestions?: boolean
+  durationMinutes?: number
 }): Promise<SavedStudy> {
   const { rule, subjectId, done, correct } = params
   const logDate = params.loggedOn ?? today()
@@ -156,7 +157,7 @@ export async function saveStudy(params: {
     subject = data as Subject
   }
 
-  const { error: logError } = await getSupabase().from('study_logs').insert({
+  const logInsert: Record<string, unknown> = {
     user_id: DEFAULT_USER_ID,
     subject_id: subject.id,
     logged_on: logDate,
@@ -167,7 +168,9 @@ export async function saveStudy(params: {
     interval_days: result.intervalDays,
     streak: result.streak,
     needs_questions: params.needsQuestions ?? false,
-  })
+  }
+  if (params.durationMinutes) logInsert.duration_minutes = params.durationMinutes
+  const { error: logError } = await getSupabase().from('study_logs').insert(logInsert)
   if (logError) throw logError
 
   const saved = await getSubject(subject.id)

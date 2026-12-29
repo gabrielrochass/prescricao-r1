@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { ChevronDown, ChevronRight, X } from "lucide-react"
+import { ChevronDown, ChevronRight, Search, X } from "lucide-react"
 import { BottomSheet } from "@/components/mr1/bottom-sheet"
 import { BandTag } from "@/components/mr1/band-tag"
 import { stepName } from "@/components/mr1/timeline"
@@ -43,6 +43,7 @@ export default function AssuntosPage() {
   const [sheet, setSheet] = useState<Dimension | null>(null)
   const [gradeTotal, setGradeTotal] = useState(0)
   const [trackedCount, setTrackedCount] = useState(0)
+  const [search, setSearch] = useState("")
 
   useEffect(() => {
     let active = true
@@ -75,7 +76,12 @@ export default function AssuntosPage() {
     [status, step, source, today],
   )
 
-  const list = useMemo(() => subjects.filter((s) => matches(s)), [subjects, matches])
+  const list = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return subjects
+      .filter((s) => matches(s))
+      .filter((s) => !q || s.name.toLowerCase().includes(q) || (s.big_area ?? "").toLowerCase().includes(q))
+  }, [subjects, matches, search])
 
   const steps = useMemo(() => {
     const set = new Set(subjects.map((s) => s.step))
@@ -127,6 +133,21 @@ export default function AssuntosPage() {
           </div>
         </div>
       </section>
+
+      <label className="panel flex items-center gap-2.5 px-3.5 py-2.5">
+        <Search className="h-4 w-4 shrink-0 text-muted" />
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar assunto"
+          className="w-full bg-transparent text-sm outline-none placeholder:text-muted"
+        />
+        {search && (
+          <button onClick={() => setSearch("")} className="text-muted">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </label>
 
       <div className="flex flex-wrap gap-2">
         <Dropdown

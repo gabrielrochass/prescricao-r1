@@ -11,7 +11,7 @@ import { Search } from "lucide-react"
 import { getPlannedStudies, markPlannedDone, deletePlanned, updatePlanned, planStudy, type PlannedStudy } from "@/lib/db/planned-studies"
 import { CalendarPlus } from "lucide-react"
 import type { GradeLesson } from "@/lib/types"
-import { FALLBACK_NAME, getDisplayName, getRule } from "@/lib/db/rule"
+import { FALLBACK_NAME, getDisplayName, getRule, getExamDates, type ExamDate } from "@/lib/db/rule"
 import { bandIndex, DEFAULT_RULE, type Rule } from "@/lib/engine/review-rule"
 import type { Subject } from "@/lib/types"
 import { LoadError, errorMessage } from "@/components/mr1/load-error"
@@ -21,6 +21,7 @@ import { verseByTheme, formatVerse } from "@/lib/verses"
 import { useToday } from "@/lib/use-today"
 import {
   dayMonth,
+  daysUntil,
   longDate,
   shiftISO,
   todayISO,
@@ -46,23 +47,25 @@ export default function HojePage() {
   const [showDayDetail, setShowDayDetail] = useState(false)
   const [editingPlanned, setEditingPlanned] = useState<string | null>(null)
   const [editPlannedDate, setEditPlannedDate] = useState("")
+  const [examDates, setExamDates] = useState<ExamDate[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const clientToday = useToday()
 
   const fetchAll = useCallback(
-    () => Promise.all([getSubjects(), getRule(), getDisplayName(), getTrackedLessonIds()]),
+    () => Promise.all([getSubjects(), getRule(), getDisplayName(), getTrackedLessonIds(), getExamDates()]),
     [],
   )
 
   useEffect(() => {
     let active = true
     fetchAll()
-      .then(async ([list, currentRule, displayName, trackedIds]) => {
+      .then(async ([list, currentRule, displayName, trackedIds, exams]) => {
         if (!active) return
         setSubjects(list)
         setRule(currentRule)
         setName(displayName)
+        setExamDates(exams)
         // Fetch daily goal + today's questions + all planned studies
         const todayStr = todayISO()
         const [goal, qToday, planned] = await Promise.all([
@@ -174,6 +177,40 @@ export default function HojePage() {
       .sort((a, b) => a.next_date.localeCompare(b.next_date))
   }, [subjects, today])
 
+  // Performance by big area
+  const areaPerformance = useMemo(() => {
+    const map = new Map<string, { done: number; correct: number }>()
+    for (const s of subjects) {
+      const area = s.big_area || 'Outros'
+      for (const l of s.logs ?? []) {
+        const existing = map.get(area)
+        if (existing) {
+          existing.done += l.questions_done
+          existing.correct += l.questions_correct
+        } else {
+          map.set(area, { done: l.questions_done, correct: l.questions_correct })
+        }
+      }
+    }
+    return [...map.entries()]
+      .map(([area, { done, correct }]) => ({
+        area,
+        done,
+        correct,
+        accuracy: done > 0 ? Math.round((correct / done) * 100) : 0,
+      }))
+      .sort((a, b) => b.done - a.done)
+  }, [subjects])
+
+  // Upcoming exams with countdown
+  const upcomingExams = useMemo(() => {
+    if (!today) return []
+    return examDates
+      .map((e) => ({ ...e, days: daysUntil(e.date, today) }))
+      .filter((e) => e.days >= 0)
+      .sort((a, b) => a.days - b.days)
+  }, [examDates, today])
+
   // Unified week: reviews + planned studies, sorted by date
   type WeekItem = { kind: "revisao"; date: string; subject: Subject } | { kind: "estudo"; date: string; planned: PlannedStudy }
   const weekItems = useMemo((): WeekItem[] => {
@@ -208,6 +245,18 @@ export default function HojePage() {
         <h1 className="text-[28px] font-semibold tracking-[-0.03em]">Oi, {name}</h1>
         <p className="mt-1 text-[13px] text-muted">{longDate(today)}</p>
       </header>
+
+      {/* Exam countdown */}
+      {upcomingExams.length > 0 && (
+        <div className="flex gap-2">
+          {upcomingExams.map((exam) => (
+            <div key={exam.name} className="panel flex-1 p-3 text-center">
+              <span className="mono text-[22px] font-semibold tracking-[-0.03em]">{exam.days}</span>
+              <span className="block text-[10px] text-muted mt-0.5">dias para {exam.name}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Daily focus card — meta + streak only */}
       <section className="panel p-4">
@@ -316,6 +365,39 @@ export default function HojePage() {
           </div>
         )}
       </section>
+
+      {/* Desempenho por área */}
+      {areaPerformance.length > 0 && (
+        <section>
+          <div className="mb-3 flex items-baseline justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+              Desempenho por área
+            </p>
+            <Link href="/desempenho" className="text-xs font-semibold text-trace">Ver tudo</Link>
+          </div>
+          <div className="panel p-4">
+            <div className="flex flex-col gap-3">
+              {areaPerformance.map(({ area, accuracy, done }) => (
+                <div key={area}>
+                  <div className="flex items-baseline justify-between mb-1">
+                    <span className="text-[12px] font-semibold truncate max-w-[60%]">{area}</span>
+                    <span className="mono text-[11px] text-muted">{accuracy}% · {done}q</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-line">
+                    <i
+                      className="block h-full rounded-full transition-all"
+                      style={{
+                        width: `${Math.max(4, accuracy)}%`,
+                        background: accuracy >= 80 ? "var(--trace)" : accuracy >= 60 ? "var(--hold)" : "var(--down)",
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Minha semana — unified reviews + planned studies */}
       <section>
